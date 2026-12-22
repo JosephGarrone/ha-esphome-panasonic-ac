@@ -22,6 +22,7 @@ An open source alternative for the Panasonic wi-fi adapter that works locally wi
 - [About this fork](#️-about-this-fork)
 - [Migrating from DomiStyle](#-migrating-from-domistyleesphome-panasonic-ac)
 - [Build guide: ESP32-C6 SuperMini on CN-CNT](#-build-guide-esp32-c6-supermini-on-cn-cnt)
+- [Web UI and device name](#-web-ui-and-device-name)
 - [Features](#-features)
 - [Supported hardware](#-supported-hardware)
 - [Requirements](#-requirements)
@@ -40,9 +41,15 @@ An open source alternative for the Panasonic wi-fi adapter that works locally wi
 
 ## 🛠️ About this fork
 
-This is a maintained, modernised fork of [DomiStyle/esphome-panasonic-ac](https://github.com/DomiStyle/esphome-panasonic-ac), rebuilt for the latest ESPHome (2026.x) and Home Assistant versions. It adds a range of new features, bug fixes and stability improvements — from the Auto Comfort preset and inside temperature sensor to compressor-based climate action and live temperature offsets.
+This is my fork of [duczz/ha-esphome-panasonic-ac](https://github.com/duczz/ha-esphome-panasonic-ac), which is itself a maintained, modernised fork of [DomiStyle/esphome-panasonic-ac](https://github.com/DomiStyle/esphome-panasonic-ac). duczz's version brought it up to ESPHome 2026.x and added the Auto Comfort preset, the inside temperature sensor, compressor-based climate action, live temperature offsets, command verification and 8/15 °C heating.
 
-For a detailed list of all new features, bug fixes, and improvements, please check the [CHANGELOG.md](CHANGELOG.md).
+On top of that, this fork adds:
+
+* a complete [build guide](#-build-guide-esp32-c6-supermini-on-cn-cnt) for an ESP32-C6 SuperMini on CN-CNT, with a parts list, pinouts, wiring diagram and the measurements to take before you plug in
+* a [web UI](#-web-ui-and-device-name) on the device itself, showing the live state and the live log, with controls
+* the hostname and friendly name can be set at run time from the web UI or Home Assistant (`runtime_name` component)
+* bug fixes, see the [CHANGELOG.md](CHANGELOG.md)
+* CI that builds the ESP32-C6 firmware and runs the simulated-AC tests on every push
 
 ---
 
@@ -53,7 +60,7 @@ For a detailed list of all new features, bug fixes, and improvements, please che
    external_components:
      - source:
          type: git
-         url: https://github.com/duczz/ha-esphome-panasonic-ac
+         url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac
        components: [panasonic_ac]
    ```
 
@@ -76,43 +83,51 @@ For a detailed list of all new features, bug fixes, and improvements, please che
 
 ## 🧰 Build guide: ESP32-C6 SuperMini on CN-CNT
 
-This is the reference build for this fork: an ESP32-C6 SuperMini, a 4-channel BSS138 level shifter and a 5-pin JST PA cable plugged into the AC's **CN-CNT** port (the port the CZ-TACG1 adapter uses). It costs well under AU$20 and fits where the original adapter sat.
+This is the build I use: an ESP32-C6 SuperMini, a 4-channel BSS138 level shifter and a 5-pin JST PA cable plugged into the AC's **CN-CNT** port (the port the CZ-TACG1 adapter uses). The parts cost well under AU$20, and the result fits where the original adapter sat.
 
 ### What to buy
 
-| Part | Qty | Where | Pick this option | Notes |
+| Part | Qty | Where | Option to pick | Notes |
 |---|:-:|---|---|---|
 | ESP32-C6 SuperMini | 1 | [AliExpress](https://www.aliexpress.com/item/1005007676682081.html) | 1 pcs | USB-C, Wi-Fi 6, 4 MB flash, ceramic antenna |
 | 4-channel BSS138 level shifter (HV/LV) | 1 | [AliExpress](https://www.aliexpress.com/item/1005013387936855.html) | 4 channel | 15.1 × 12.6 mm, 10 kΩ pull-ups on both sides. Only 2 channels are used |
 | JST PA 2.0 mm 5-pin cable, single ended | 1 | [AliExpress](https://www.aliexpress.com/item/1005009104511411.html) | 5P, Single Ended, 20 cm | The plug is a PAP-05V-S housing and mates with CN-CNT |
-| Heat-shrink tubing, 26–28 AWG hook-up wire | – | any | – | Silicone wire is easiest inside the AC |
-| *Optional:* 470 µF 10 V electrolytic capacitor | 1 | any | – | Across 5V and GND at the ESP, smooths Wi-Fi current peaks on the AC's 5 V supply |
+| Heat-shrink tubing, 26–28 AWG hook-up wire | – | any | – | Silicone wire is easiest to route inside the AC |
+| *Optional:* 470 µF 10 V electrolytic capacitor | 1 | any | – | Across 5V and GND at the ESP. Smooths Wi-Fi current peaks on the AC's 5 V supply |
 
-You also need a soldering iron, a multimeter and a USB-C data cable for the first flash.
+You'll also need a soldering iron, a multimeter and a USB-C data cable for the first flash.
 
-### Connector pinouts
+### The CN-CNT connector
 
-**CN-CNT (on the AC), 9600 baud, 8 data bits, even parity, 1 stop bit, 5 V logic**
+CN-CNT is a UART at 9600 baud, 8 data bits, even parity, 1 stop bit, with 5 V logic. Pin 1 is on the left when you hold the plug with its lock tab towards you and the wires pointing down:
 
-| Pin | Signal | Direction | Your cable colour¹ | Connect to |
+![CN-CNT pinout, lock tab towards you](images/cztacg1/connector.jpg)
+
+That photo comes from the original DomiStyle project, and it labels RX and TX **from the ESP's side**. In the tables below, "AC TX" and "AC RX" are named from the **AC's** side, so pin 2 (RX in the photo) is the line the AC transmits on.
+
+| Pin | Signal | Direction | My cable | Connect to |
 |:-:|---|---|---|---|
 | 1 | +5 V (keep the load under 250 mA) | AC → | **blue** | shifter **HV** (powers everything) |
-| 2 | TX, AC transmits | AC → ESP | **green** | shifter **HV2** |
-| 3 | RX, AC receives | ESP → AC | **yellow** | shifter **HV1** |
-| 4 | **+12 V** | AC → | **black** | **nothing**: cut short, insulate with heat-shrink |
+| 2 | AC TX (the photo's RX) | AC → ESP | **green** | shifter **HV2** |
+| 3 | AC RX (the photo's TX) | ESP → AC | **yellow** | shifter **HV1** |
+| 4 | **+12 V** | AC → | **black** | **nothing**: cut it short and insulate it with heat-shrink |
 | 5 | GND | – | **red** | shifter **GND** (HV side) |
 
-Pin 1 is on the left when you hold the plug with its lock tab towards you and the wires pointing down. The same order is in the [HeishaMon CN-CNT pinout](https://github.com/Egyras/HeishaMon) and in the [connector photo](images/cztacg1/connector.jpg) below (that photo labels RX/TX from the ESP's side).
+**On my cable, red is GND and black is +12 V**, which is the opposite of what the colours suggest. These harnesses aren't colour-standardised, so yours may differ. Here's mine looking into the socket, which is the mirror image of the view above:
 
-¹ Colours are for the cable linked above, as delivered to the maintainer; these harnesses are not colour-standardised. **On this cable red is GND and black is +12 V**, the opposite of what the colours suggest. **Identify the wires by measurement (below), not by colour.**
+![My cable, looking into the socket](images/esp32-c6-cable-socket.jpg)
 
-**ESP32-C6 SuperMini** (component side up, USB at the top)
+Go by position and by measurement (below), not by colour.
+
+### ESP32-C6 SuperMini and level shifter pins
+
+**ESP32-C6 SuperMini** (component side up, USB at the top):
 
 | Left edge, top to bottom | Right edge, top to bottom |
 |---|---|
 | TX (GPIO16), RX (GPIO17), GPIO0, GPIO1, **GPIO2**, **GPIO3**, GPIO4, GPIO5, GPIO6, GPIO7 | **5V**, **GND**, **3V3**, GPIO20, GPIO19, GPIO18, GPIO15, GPIO14, GPIO9, GPIO8 |
 
-GPIO2 and GPIO3 are used for the AC because they are not strapping pins and the boot ROM does not print to them. GPIO16/17 (the pins labelled TX/RX) carry the ROM boot messages at power-up, which would put junk on the AC bus. GPIO8 is the RGB LED, GPIO9 the BOOT button, GPIO15 the blue LED (on when high), GPIO12/13 are USB.
+I use GPIO2 and GPIO3 for the AC because they aren't strapping pins and the boot ROM doesn't print to them. The pins labelled TX/RX (GPIO16/17) carry the ROM boot messages at power-up, which would put junk on the AC bus. For reference: GPIO8 is the RGB LED, GPIO9 the BOOT button, GPIO15 the blue LED (on when high), and GPIO12/13 are USB.
 
 **Level shifter** (component side up): one header reads `HV1 HV2 HV GND HV3 HV4`, the other `LV1 LV2 LV GND LV3 LV4`. The two GND pads are the same net.
 
@@ -120,43 +135,85 @@ GPIO2 and GPIO3 are used for the AC because they are not strapping pins and the 
 
 | From | To | Wire | Purpose |
 |---|---|---|---|
-| CN-CNT pin 1 (+5 V) | shifter **HV** | cable blue | 5 V supply |
+| CN-CNT pin 1 (+5 V) | shifter **HV** | cable, blue | 5 V supply |
 | shifter **HV** | ESP **5V** | red | powers the ESP from the AC |
-| CN-CNT pin 5 (GND) | shifter **GND** (HV side) | cable red | ground |
+| CN-CNT pin 5 (GND) | shifter **GND** (HV side) | cable, red | ground |
 | shifter **GND** (LV side) | ESP **GND** | black | ground |
 | ESP **3V3** | shifter **LV** | orange | 3.3 V reference for the shifter |
 | ESP **GPIO2** (TX) | shifter **LV1** | purple | ESP → AC |
-| shifter **HV1** | CN-CNT pin 3 (AC RX) | cable yellow | ESP → AC |
-| CN-CNT pin 2 (AC TX) | shifter **HV2** | cable green | AC → ESP |
+| shifter **HV1** | CN-CNT pin 3 (AC RX) | cable, yellow | ESP → AC |
+| CN-CNT pin 2 (AC TX) | shifter **HV2** | cable, green | AC → ESP |
 | shifter **LV2** | ESP **GPIO3** (RX) | cyan | AC → ESP |
-| CN-CNT pin 4 (+12 V) | – | cable black | **not connected**, cut and insulate |
+| CN-CNT pin 4 (+12 V) | – | cable, black | **not connected**: cut and insulate |
 
 ![Wiring diagram](images/esp32-c6-supermini-wiring.svg)
 
-Keep the ESP-side wires short (5–8 cm). Put heat-shrink over every joint and over the whole shifter, and keep the ESP's antenna end (the end away from USB) clear of metal in the AC.
+Keep the ESP-side wires short (5–8 cm). Put heat-shrink over every joint and over the whole shifter, and keep the ESP's antenna end (the end away from USB) clear of metal inside the AC.
 
 ### Before you connect anything: measure
 
-Do these in order. Stop at the first one that doesn't match.
+Do these in order, and stop at the first one that doesn't match.
 
-1. **Board side, unpowered.** Resistance from ESP 5V to GND and from 3V3 to GND must not be a short (it should read well over 100 Ω). Continuity from ESP GND to both shifter GND pads.
-2. **Board side, on USB only (nothing plugged into the AC).** ESP 3V3 ≈ 3.3 V, shifter HV ≈ 5 V, LV1 and LV2 ≈ 3.3 V, HV1 and HV2 ≈ 5 V (pulled up through the shifter). Then unplug USB.
-3. **Cable, unpowered.** Beep each loose wire end to the cavity it comes out of, and write down which colour is in cavity 1 (left, lock tab towards you, wires down) through 5. Compare with the table above.
-4. **AC side, live.** Switch the AC's supply off, plug the cable into CN-CNT, keep the loose ends apart, switch the supply back on and measure **at the loose ends only**, black probe on pin 5:
+1. **Board side, unpowered.** ESP 5V to GND and 3V3 to GND must not be shorted (both should read well over 100 Ω). ESP GND should have continuity to both shifter GND pads.
+2. **Board side, on USB only (not plugged into the AC).** ESP 3V3 ≈ 3.3 V, shifter HV ≈ 5 V, LV1 and LV2 ≈ 3.3 V, and HV1 and HV2 ≈ 5 V (pulled up through the shifter). Then unplug USB.
+3. **Cable, unpowered.** Beep each loose wire end to the cavity it comes out of, and write down which colour sits in each position. Compare with the tables above.
+4. **AC side, live.** Switch the AC's supply off, plug the cable into CN-CNT, keep the loose ends apart, switch the supply back on, and measure **at the loose ends only** with the black probe on pin 5:
    - pin 1 ≈ **+5 V**
    - pin 4 ≈ **+12 V**
-   - pin 2 (AC TX) ≈ 5 V idle, flickering lower when the AC talks
-   - pin 3 (AC RX) ≈ 0–5 V, depends on the unit (it is an input)
+   - pin 2 (AC TX) ≈ 5 V idle, flickering lower while the AC talks
+   - pin 3 (AC RX) somewhere between 0 and 5 V, depending on the unit (it's an input)
 
-   If +12 V shows anywhere other than pin 4, or +5 V anywhere other than pin 1, **stop**: your plug is the other way round or the cable is wired differently. Switch the supply off again before soldering the cable to the shifter.
+   If +12 V shows up anywhere other than pin 4, or +5 V anywhere other than pin 1, **stop**: the plug is the other way round or the cable is wired differently. Switch the supply off again before you solder the cable to the shifter.
 
-The CN-CNT pins are live whenever the AC has mains power, even when the unit is "off". Mains terminals are exposed near the connector on most indoor units: isolate the AC at the breaker before you touch anything inside it.
+The CN-CNT pins are live whenever the AC has mains power, even when the unit is "off". Most indoor units have exposed mains terminals near the connector, so isolate the AC at the breaker before you reach inside.
 
 ### Power
 
-The ESP runs from CN-CNT's 5 V pin. Average draw is about 80–120 mA with short Wi-Fi peaks above 300 mA. If the ESP resets or drops off Wi-Fi only when powered from the AC, lower the transmit power (the example config uses `output_power: 10dB`) and add the optional 470 µF capacitor.
+The ESP runs from CN-CNT's 5 V pin. It draws about 80–120 mA on average, with short Wi-Fi peaks above 300 mA. If it resets or drops off Wi-Fi only when powered from the AC, lower the transmit power (the example config already uses `output_power: 10dB`) and add the optional 470 µF capacitor.
 
-**Never connect USB while the board is plugged into the AC.** On the SuperMini the 5V pin is the USB VBUS net, so your PC and the AC would feed each other. Flash the first firmware over USB with the AC disconnected; every later update goes over Wi-Fi.
+**Never connect USB while the board is plugged into the AC.** The SuperMini's 5V pin is the USB VBUS net, so your PC and the AC would feed each other. Do the first flash over USB with the AC disconnected; every update after that goes over Wi-Fi.
+
+---
+
+## 🖥️ Web UI and device name
+
+The [ESP32-C6 example config](esp32-c6-supermini.yaml.example) turns on ESPHome's web server, so the device has its own page at `http://<hostname>.local/` (or its IP address):
+
+* the live state of the AC (mode, temperatures, fan, swing, presets, switches) with controls
+* the live log, streamed to your browser while the page is open. Nothing is stored on the device
+* Wi-Fi signal, uptime, IP address and firmware version
+* restart buttons and a firmware upload (OTA) form
+
+The UI is served from the device (`local: true`), so it works without internet access.
+
+### Setting the hostname
+
+The `runtime_name` component adds two text fields, **Hostname** and **Friendly name**, to the web UI and to Home Assistant. Type a new name and press Enter: the device saves it to flash and restarts, then shows up under the new name on your network (DHCP, mDNS and the API). The name compiled into the firmware is only the default.
+
+```yaml
+external_components:
+  - source:
+      type: git
+      url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac
+    components: [panasonic_ac, runtime_name]
+
+runtime_name:
+  hostname:
+    name: "Hostname"
+  friendly_name:          # optional
+    name: "Friendly name"
+```
+
+A hostname is 1–31 characters of `a-z`, `0-9` and `-`, and can't start or end with `-`. Anything else is rejected and logged. It works with `name_add_mac_suffix: true` too: the MAC suffix is added to the name you set.
+
+> After renaming, Home Assistant keeps the device (it's identified by its MAC address), but you may need to update the host in the ESPHome dashboard so OTA updates find it.
+
+### First flash
+
+1. With the board **not** connected to the AC, plug it into your PC over USB.
+2. Copy `esp32-c6-supermini.yaml.example` to `esp32-c6-supermini.yaml`, fill in `secrets.yaml`, and run `esphome run esp32-c6-supermini.yaml`.
+3. If the device can't join your Wi-Fi, set the network over USB with [ESPHome Web](https://web.esphome.io) (Improv), or join its fallback access point from your phone and pick the network there.
+4. From then on, update over Wi-Fi from the ESPHome dashboard or the web UI.
 
 ---
 
@@ -174,6 +231,7 @@ The ESP runs from CN-CNT's 5 V pin. Average draw is about 80–120 mA with short
 * Commands are verified and resent until the AC reports them back (CNT)
 * Power consumption monitoring (estimated by AC)
 * Fallback to internal sensor if external temperature sensor fails
+* Web UI with live state and live log, and a hostname you can change at run time
 * Live temperature offset adjustment via Home Assistant sliders
 
 ---
@@ -188,7 +246,7 @@ Works on the ESP8266 but **ESP32 is preferred** for the multiple hardware serial
 
 | Indoor unit | Outdoor unit | Port / `type` | Source |
 | ----------- | ------------ | ------------- | ------ |
-| CS-E12QKEW  | multi-split  | CN-CNT / `cnt` | Maintainer |
+| CS-E12QKEW  | multi-split  | CN-CNT / `cnt` | duczz (upstream maintainer) |
 | CS-Z35CKEW  | CU-Z35CKE    | CN-CNT / `cnt` | [@mtm-scorpion in #2](https://github.com/duczz/ha-esphome-panasonic-ac/issues/2#issuecomment-7443298757) |
 | CS-NZ25YKE-1 | –           | CN-CNT / `cnt` | [@niklas2233 in #7](https://github.com/duczz/ha-esphome-panasonic-ac/pull/7) (incl. 8/15 °C heating) |
 | CS-Z35ZKEW  | CU-Z35ZKE    | CN-WLAN / `wlan` | [@jonasf21](https://github.com/jonasf21) |
@@ -201,7 +259,7 @@ Some CN-WLAN units answer the DNSK-P11 protocol slightly differently (header `0x
 
 ## 📦 Requirements
 
-* ESP32 (or ESP8266) ([supported by ESPHome](https://esphome.io/#devices)), tested with ESP32-C3-DevKitM-1 on CN-CNT
+* ESP32 (or ESP8266) ([supported by ESPHome](https://esphome.io/#devices)), tested with ESP32-C3-DevKitM-1 on CN-CNT. The [build guide](#-build-guide-esp32-c6-supermini-on-cn-cnt) uses an ESP32-C6 SuperMini
 * 5V to 3.3V bi-directional Logic Converter (minimum 2 channels, available as pre-soldered prototyping boards)
 * Female-Female Jumper cables
 * Soldering iron
@@ -233,7 +291,7 @@ Add this to your ESPHome YAML:
 external_components:
   - source:
       type: git
-      url: https://github.com/duczz/ha-esphome-panasonic-ac
+      url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac
     components: [panasonic_ac]
 ```
 
@@ -268,8 +326,8 @@ Alternatively, add `refresh: always` to the `external_components` entry (on the 
 | `defrost_sensor` | Binary Sensor | CNT + WLAN | Reports `on` when the AC is in defrost mode |
 | `current_temperature_offset` | int | CNT + WLAN | Fixed offset for inside temperature (-15 to +15) |
 | `outside_temperature_offset` | int | CNT + WLAN | Fixed offset for outside temperature (-15 to +15) |
-| `current_temperature_offset_number` | Number | CNT + WLAN | Exposes a slider to Home Assistant to dynamically change the inside temperature offset |
-| `outside_temperature_offset_number` | Number | CNT + WLAN | Exposes a slider to Home Assistant to dynamically change the outside temperature offset |
+| `current_temperature_offset_number` | Number | CNT + WLAN | Exposes a slider to Home Assistant to dynamically change the inside temperature offset. The value is kept across restarts |
+| `outside_temperature_offset_number` | Number | CNT + WLAN | Exposes a slider to Home Assistant to dynamically change the outside temperature offset. The value is kept across restarts |
 | `current_temperature_sensor` | Sensor ID | CNT only | Use an external sensor for current temperature instead of the AC's internal sensor (see [details](#using-an-external-temperature-sensor)) |
 | `compressor_action` | bool | CNT only | Derive the climate action (Cooling/Heating/Idle) from the AC's real compressor state instead of the temperature heuristic. Default `false`. Falls back automatically if the AC model reports an unexpected value. During a defrost cycle the action is reported as `Idle`, since the unit is not conditioning the room |
 | `command_retries` | int | CNT only | How often a command is resent if the AC does not report it back (0 to 10, default `5`). `0` disables the verification and sends every command exactly once (see [details](#command-verification-cnt)) |
@@ -383,7 +441,7 @@ The AC's internal sensors may not reflect the actual room temperature. You can d
 1. **Static (Fixed) Offset:** Use `current_temperature_offset: 2`. This bakes the offset into the firmware.
 2. **Dynamic (Slider) Offset:** Use `current_temperature_offset_number`. This creates a slider in Home Assistant to change the offset live, without recompiling.
 
-*Note: You do not need to use both. If you only want the slider, you can delete the static `current_temperature_offset` from your YAML. If you use both, the static value acts as the default boot value for the slider!*
+*Note: You do not need to use both. If you only want the slider, you can delete the static `current_temperature_offset` from your YAML. If you use both, the static value is the slider's starting value until you move the slider for the first time; after that the slider's value is kept across restarts.*
 
 | Situation | Example | Offset |
 |-----------|---------|--------|

@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.7.0] – 2026-12-22
+
+ESP32-C6 SuperMini build guide, a web UI and a hostname you can change at run time.
+
+### ✨ New Features
+
+- **Build guide for an ESP32-C6 SuperMini on CN-CNT**: parts list, CN-CNT, SuperMini and level shifter pinouts, a coloured wiring diagram, and the multimeter checks to do before the first connection. Example config in `esp32-c6-supermini.yaml.example`, with the UART on GPIO2/GPIO3 so the boot ROM's messages on GPIO16 never reach the AC.
+- **Web UI**: the example config turns on ESPHome's web server (version 3, served from the device): live state and controls, the live log streamed to the browser, Wi-Fi and device info, restart buttons and firmware upload.
+- **`runtime_name` component**: Hostname and Friendly name text entities in the web UI and Home Assistant. The value is stored in flash and applied at boot, before Wi-Fi, mDNS and the API start; changing it restarts the device. Invalid hostnames are rejected. Tested on the host platform (`tests/test_runtime_name.py`).
+- **Offset sliders keep their value across restarts**: `current_temperature_offset_number` and `outside_temperature_offset_number` were reset to the static offset (or 0) on every boot.
+- **CI**: GitHub Actions builds the ESP32-C6 firmware (uploaded as an artifact) and runs the simulated-AC tests on every push. ESPHome is pinned in `requirements.txt` (2026.12.2).
+
+### 🐛 Bug Fixes
+
+- **CN-CNT: Power Consumption Could Read About 65 kW**: the power value was computed unsigned, so an offset byte larger than the value wrapped around. It is now signed and never below 0 W.
+- **Temperatures Near the Ends of the Range Wrapped Around**: inside and outside temperatures plus the offset were stored in an `int8_t`, so a reading near 127 °C with a positive offset wrapped to a negative value and was published. The sum is now 16 bit, and readings below −60 °C are discarded like those above 100 °C.
+- **CN-CNT: Packets Handled as Soon as They Are Complete**: a packet was only handled after 20 ms of silence on the line. When the main loop was busy mid-packet (Wi-Fi, the web server streaming logs), that could split a packet in two and drop both halves. A packet is now handled as soon as its length byte says it is complete; the silence timeout is still used for noise and incomplete data.
+
 ## [2.6.6] – 2026-12-16
 
 8/15 °C frost protection heating for CN-CNT, and support for CN-WLAN units that answer the DNSK-P11 protocol differently (first confirmed: CS-Z35ZKEW). **CN-WLAN:** set commands now send the 16-bit form `02 xx` for keys below `0x80` (target temperature, nanoeX, presets). This matches the poll command and was verified on a CS-Z35ZKEW, but not yet on a unit that worked with the old form. If target temperature, nanoeX or presets stop working on your CN-WLAN unit, please open an issue with a `VERBOSE` log.
