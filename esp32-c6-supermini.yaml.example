@@ -243,18 +243,14 @@ switch:
 
 # The web UI's climate control only shows mode and temperatures, so fan speed and
 # preset (Powerful, Quiet, iAUTO-X/Auto Comfort) get their own dropdowns. They drive
-# the same climate entity Home Assistant uses.
+# the same climate entity Home Assistant uses. The climate's on_state keeps them in step,
+# so they publish only when the AC's state changes.
 select:
   - platform: template
+    id: ac_fan_speed
     name: "Fan speed"
     icon: mdi:fan
     options: ["Automatic", "1", "2", "3", "4", "5"]
-    update_interval: 2s
-    lambda: |-
-      auto mode = id(${climate_id}).get_custom_fan_mode();
-      if (mode.empty())
-        return {};
-      return mode.str();
     set_action:
       - lambda: |-
           auto call = id(${climate_id}).make_call();
@@ -262,15 +258,10 @@ select:
           call.perform();
     web_server: {sorting_group_id: grp_ac, sorting_weight: 1}
   - platform: template
+    id: ac_preset
     name: "Preset"
     icon: mdi:tune-variant
     options: ["Normal", "Powerful", "Quiet", "Auto Comfort"]
-    update_interval: 2s
-    lambda: |-
-      auto preset = id(${climate_id}).get_custom_preset();
-      if (preset.empty())
-        return {};
-      return preset.str();
     set_action:
       - lambda: |-
           auto call = id(${climate_id}).make_call();
@@ -302,6 +293,12 @@ climate:
       - lambda: |-
           if (x.mode != climate::CLIMATE_MODE_OFF)
             id(last_on_mode) = (int) x.mode;
+          auto fan = x.get_custom_fan_mode();
+          if (!fan.empty() && !(id(ac_fan_speed).current_option() == fan))
+            id(ac_fan_speed).publish_state(fan.c_str());
+          auto preset = x.get_custom_preset();
+          if (!preset.empty() && !(id(ac_preset).current_option() == preset))
+            id(ac_preset).publish_state(preset.c_str());
     current_power_consumption:
       id: ac_power
       name: "Power"            # the AC's own estimate, indoor + outdoor unit
