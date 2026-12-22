@@ -545,7 +545,7 @@ climate:
     log_unknown_bytes: true
 ```
 
-Then open the device's web UI, keep the log open and change one thing at a time on the IR remote (timer, filter reset, powerful, a big setpoint change, and so on). Each line like `Unknown byte 13 changed: 2D -> 31` tells you which byte followed which change. If you find something, please open an issue with the log.
+Then open the device's web UI, keep the log open and change one thing at a time on the IR remote (timer, filter reset, powerful, a big setpoint change, and so on). Each line like `Unknown byte 13 changed: 2D -> 31` tells you which byte followed which change. If you find something, please open an issue with the log. The byte-by-byte status and the best guesses are in [docs/protocol-cnt.md](docs/protocol-cnt.md).
 
 ### Troubleshooting: a valid checksum doesn't prove a connection
 
