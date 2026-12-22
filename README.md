@@ -220,14 +220,22 @@ Once the boards are heatshrunk and the cable is plugged into the AC, I can't rea
 
 ### How an update is kept safe
 
-* **Two copies of the firmware.** The 4 MB flash holds two 1.75 MB firmware slots. An update is written to the slot that isn't running, and the device only switches to it once the whole image has arrived and its checksum is good. If the upload is cut off, by Wi-Fi or by power, the old firmware keeps running.
-* **New firmware runs on trial.** After an update the bootloader boots the new firmware as untested. It is only marked good once **Wi-Fi has stayed connected for 60 seconds** (the `confirm_firmware` script). If it crashes or resets before that, the bootloader goes back to the previous firmware on the next boot.
-* **No network means a roll back.** If an update boots but can't join Wi-Fi (wrong password, broken Wi-Fi code), it is never confirmed. After 15 minutes without Wi-Fi (`wifi: reboot_timeout`) it reboots and the previous firmware comes back.
-* **Safe mode for crash loops.** If confirmed firmware restarts 10 times in a row without keeping Wi-Fi for a minute, the next boot is safe mode: Wi-Fi and OTA only, for 5 minutes, so I can upload a fix. A long Wi-Fi outage gets there too (it reboots every 15 minutes); that's harmless, the AC keeps working from its remote and the device comes back by itself when the network does.
+* **Two copies of the firmware.** The 4 MB flash holds two 1.75 MB firmware slots. An update is written to the slot that isn't running, and the device only switches to it once the whole image has arrived and checks out. If the upload is cut off, by Wi-Fi or by power, the old firmware keeps running.
+* **New firmware runs on trial.** After an update the bootloader boots the new firmware as untested. It is only confirmed once **Wi-Fi is up and an API client (Home Assistant, or `esphome logs`) has stayed connected for 2 minutes**. That proves more than "it boots": the device is reachable from my network, and its API key, which is also the OTA key, is the one I have. If it crashes or resets before then, the bootloader goes back to the previous firmware.
+* **Unconfirmed means rolled back.** Firmware still on trial after 30 minutes reboots, and the previous firmware comes back. Without Wi-Fi at all it reboots after 15 minutes (`wifi: reboot_timeout`), with the same result. So an update with a wrong Wi-Fi password, a bad static IP or a broken API rolls itself back.
+* **Safe mode for crash loops.** If confirmed firmware restarts 10 times in a row without getting confirmed, the next boot is safe mode for 15 minutes. See [Safe mode](#safe-mode) for what works there.
 * **Fallback access point.** If the device can't join any network for 1 minute, it starts its own Wi-Fi network, **Panasonic AC setup** (password `wifi_password_fallback`), where I can pick a new network from my phone. It keeps trying the known networks in the background.
-* **Two ways to upload**, each with its own secret: the ESPHome dashboard or `esphome upload` (encrypted with the API key), and the upload form in the web UI (behind the web UI login). If I lose one secret, the other still works.
+* **Two ways to upload**, each with its own secret: the ESPHome dashboard or `esphome upload` (encrypted with the API key), and the upload form in the web UI (behind the web UI login).
 
-The trial and roll back come from the **bootloader**, and an update over Wi-Fi never replaces the bootloader. So the first USB flash must be built from this config. After the first update over Wi-Fi (step 1 of the bench test below), the boot log shows `Bootloader rollback: supported`. If it says `not supported`, the bootloader on the board is too old: flash it over USB again before it goes into the AC.
+The web UI and Home Assistant show a **Firmware state** sensor: `flashed over USB`, `on trial` or `confirmed`. The trial and roll back come from the **bootloader**, and an update over Wi-Fi never replaces the bootloader, so the first USB flash must be built from this config. If Firmware state ever shows `NO ROLLBACK`, the bootloader on the board can't roll back: flash it over USB again before it goes into the AC.
+
+> **Updating while Home Assistant is down:** nothing confirms the update, so it rolls back after 30 minutes. Run `esphome logs esp32-c6-supermini.yaml --device <ip>` for 2 minutes after the upload instead; that connects to the API too.
+
+> **Don't restart it while it's on trial.** The Restart button, or a rename from the web UI, during those first minutes undoes the update. Wait for `confirmed`.
+
+### Build with the tested ESPHome version
+
+This config is tested with the ESPHome version in [`requirements.txt`](requirements.txt), and it pulls the components from a tag (`ref: v2.7.0`), so a rebuild never picks up something new by accident. Build with that version (`pip install -r requirements.txt`). Before moving to a newer ESPHome, I flash it to a spare SuperMini on the bench and repeat the bench test there first: the sealed board keeps its bootloader from the first flash forever.
 
 ### secrets.yaml
 
@@ -240,11 +248,11 @@ web_username: "admin"
 web_password: "..."
 ```
 
-Keep a copy of `secrets.yaml` somewhere safe, like a password manager. Home Assistant also keeps the API key once the device is added. If both the API key and the web password are lost, the only way back in is USB.
+Keep a copy of `secrets.yaml` somewhere safe, like a password manager. Home Assistant also keeps the API key once the device is added. **The API key matters most**: it's the only way in during safe mode.
 
 Change the API key and the web password one at a time, so that if the new one is wrong the other still gets you in:
 
-* **New API key:** upload through the web UI (the dashboard would try the new key on a device that still has the old one), then give Home Assistant the new key.
+* **New API key:** upload through the web UI (the dashboard would try the new key on a device that still has the old one), then give Home Assistant the new key straight away, or the update won't be confirmed.
 * **New web password:** upload with the dashboard or `esphome upload`.
 
 ### First flash (USB, on the bench)
@@ -252,18 +260,20 @@ Change the API key and the web password one at a time, so that if the new one is
 1. With the board **not** connected to the AC, plug it into your PC over USB.
 2. Copy `esp32-c6-supermini.yaml.example` to `esp32-c6-supermini.yaml`, fill in `secrets.yaml`, and run `esphome run esp32-c6-supermini.yaml`.
 3. If the device can't join your Wi-Fi, set the network over USB with [ESPHome Web](https://web.esphome.io) (Improv), or join **Panasonic AC setup** from your phone and pick the network there.
+4. Add it to Home Assistant with the API key.
 
 ### Prove it on the bench before it goes into the AC
 
-Do these on USB power, with the board still out of the AC. Watch the log in the web UI or with `esphome logs esp32-c6-supermini.yaml --device <ip>`.
+Steps 1 to 5 on USB power, with the board out of the AC. Watch the log with `esphome logs esp32-c6-supermini.yaml --device <ip>`: it replays the boot messages when it connects, which the web UI log doesn't.
 
-1. **An update over Wi-Fi works, and the bootloader can roll back.** Change something harmless (for example `friendly_name`), then run `esphome upload esp32-c6-supermini.yaml --device <ip>`. It restarts, and `esphome logs` shows `Bootloader rollback: supported` in the config dump, then after about a minute `Wi-Fi up for 60 s: firmware confirmed`.
-2. **The web UI upload works.** In the web UI, upload `.esphome/build/panasonic-ac/build/firmware.ota.bin` (the **ota** file, not `factory`). The device restarts and confirms again.
-3. **An update that can't reach Wi-Fi rolls back.** Set `wifi_password` to something wrong, upload with the web UI, and put the right password back in `secrets.yaml` straight away. The device boots, can't connect, starts **Panasonic AC setup** after a minute, and reboots after 15 minutes. Don't join the setup network during this test: while a phone is connected, it holds off the reboot. The log then shows `OTA rollback detected!` and it's back on your network with the previous firmware.
+1. **An update over Wi-Fi works, and the bootloader can roll back.** Change something harmless (for example `friendly_name`), then run `esphome upload esp32-c6-supermini.yaml --device <ip>`. It restarts, the log shows `Firmware state at boot: on trial`, and about 2 minutes after Home Assistant reconnects, `firmware confirmed`. `on trial` is the proof that the bootloader can roll back.
+2. **The web UI upload works.** In the web UI, upload `.esphome/build/panasonic-ac/build/firmware.ota.bin` (the **ota** file, not `factory`). It restarts and gets confirmed again.
+3. **An update that can't reach Wi-Fi rolls back.** Set `wifi_password` to something wrong, upload with the web UI, and put the right password back in `secrets.yaml` straight away. The device boots, can't connect, starts **Panasonic AC setup** after a minute, and reboots after 15 minutes. It comes back on your network with the previous firmware, and the log shows `OTA rollback detected!`.
 4. **An interrupted upload is harmless.** Start an upload and pull the USB cable halfway. Plug it back in: the old firmware boots as if nothing happened.
 5. **The fallback network works.** Turn off your Wi-Fi access point (or give the device a network that doesn't exist, as in step 3), join **Panasonic AC setup** from your phone, and pick your network on the page that opens.
+6. **It updates on the AC's own power, where it will live.** Unplug USB, plug the board into CN-CNT, and put it where it will sit inside the AC, with the front panel back on. Do one upload each way (dashboard and web UI) and check both get confirmed. If the log ever shows `Last reset was due to brownout`, fit the capacitor and lower `output_power` before you go further.
 
-Only once all five pass does it get heatshrunk.
+Only once all six pass does it get heatshrunk.
 
 ### Moving it to a different Wi-Fi network
 
@@ -278,11 +288,22 @@ wifi:
       password: !secret wifi_password_new
 ```
 
-**If the old network is already gone:** after a minute the device starts **Panasonic AC setup**. Join it from your phone (stand near the AC, the transmit power is turned down), pick the new network and enter its password. Then put the new network into `secrets.yaml` **before the next update**. ESPHome stores a network picked this way against that exact build, so the next build forgets it and goes back to the networks in the config. If you do forget, the update can't reach Wi-Fi and rolls back after 15 minutes, back to the build that remembers the network.
+Home Assistant has to reach it on the new network too, or updates there won't be confirmed.
+
+**If the old network is already gone:** after a minute the device starts **Panasonic AC setup**. Join it from your phone (stand near the AC, the transmit power is turned down), pick the new network and enter its password. Then put the new network into `secrets.yaml` **before the next update**. ESPHome stores a network picked this way against the exact config and ESPHome version, so a changed build forgets it and goes back to the networks in the config. If you do forget, that update can't reach Wi-Fi and rolls back, to the build that remembers the network.
 
 ### Uploading to it after a rename
 
 `esphome upload` and the ESPHome dashboard look the device up by the name in the YAML (`panasonic-ac.local`). If you renamed it from the web UI, either set `devicename` in the YAML to the new name or pass the address: `esphome upload esp32-c6-supermini.yaml --device <new-name>.local` (or its IP). The rename itself survives updates.
+
+### Safe mode
+
+Safe mode is a cut-down start: Wi-Fi, the fallback access point and the dashboard upload, for 15 minutes, then a normal reboot. In safe mode:
+
+* only `esphome upload --device <ip>` (or `panasonic-ac.local`) works, and only with the **API key**. There's no web UI, no web upload, no Home Assistant and no log;
+* the name is the one compiled in (`panasonic-ac`), not one set from the web UI.
+
+To get into it, press **Restart in safe mode** in the web UI or Home Assistant. If you can't reach the device at all, switch the AC off at the isolator and on again 11 times in a row, each time within a minute or so: every boot that doesn't get confirmed counts towards the 10.
 
 ### If something goes wrong once it's in the AC
 
@@ -290,15 +311,13 @@ wifi:
 |---|---|
 | Upload stopped halfway | Nothing. The old firmware is still running; upload again. |
 | New firmware crashes on boot | Nothing. It rolls back on the next boot. |
-| New firmware boots but never joins Wi-Fi | Wait up to 16 minutes. It reboots and rolls back. |
-| Firmware that was fine keeps crashing | After 10 boots it starts in safe mode for 5 minutes: upload a fix then. |
+| New firmware boots but can't be reached or confirmed | Wait up to 30 minutes. It reboots and rolls back. |
+| Firmware that was fine keeps crashing | After 10 boots it starts in [safe mode](#safe-mode) for 15 minutes: upload a fix with the API key. |
 | Wi-Fi network changed or gone | Join **Panasonic AC setup** from a phone and pick the new network. |
-| Forgot the API key | Use the web UI upload with the web login, or copy the key from Home Assistant. |
+| Forgot the API key | Copy it from Home Assistant, or upload through the web UI with the web login. |
 | Forgot the web password | Upload with the API key from the ESPHome dashboard or `esphome upload`. |
-| Lost both | USB: take it out of the AC. |
+| Lost the API key and the web password, or the network is gone and the fallback password is lost | USB: take it out of the AC. |
 | Can't find it after a rename | Use its IP address, from your router or the web UI. |
-
----
 
 ---
 

@@ -8,7 +8,25 @@ substitutions:
 esphome:
   name: "${devicename}"
   friendly_name: "${friendly_name}"
-  min_version: 2026.4.0
+  min_version: 2026.12.2   # the version CI builds and tests; see README "Updating over Wi-Fi"
+  includes:
+    - <esp_ota_ops.h>      # firmware_state below reads the bootloader's view of this firmware
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          esp_ota_img_states_t st;
+          const char *state = "flashed over USB";
+          if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK) {
+            switch (st) {
+              case ESP_OTA_IMG_PENDING_VERIFY: state = "on trial"; break;
+              case ESP_OTA_IMG_VALID: state = "confirmed"; break;
+              case ESP_OTA_IMG_NEW: state = "NO ROLLBACK: reflash bootloader over USB"; break;
+              default: state = "unknown"; break;
+            }
+          }
+          ESP_LOGI("firmware", "Firmware state at boot: %s", state);
+          id(firmware_state).publish_state(state);
 
 esp32:
   variant: esp32c6
@@ -27,20 +45,18 @@ wifi:
     - ssid: !secret wifi_ssid
       password: !secret wifi_password
   output_power: 10dB               # CN-CNT 5 V is a small supply, keep Wi-Fi peaks down
-  reboot_timeout: 15min            # no Wi-Fi for 15 min: reboot (an untested update rolls back here)
-  ap:                              # fallback access point after 1 min without Wi-Fi
+  reboot_timeout: 15min            # no Wi-Fi for 15 min: reboot (an update on trial rolls back here)
+  ap:                              # fallback access point
     ssid: "${friendly_name} setup"
     password: !secret wifi_password_fallback
-  on_connect:
-    - script.execute: confirm_firmware
-  on_disconnect:
-    - script.stop: confirm_firmware
+    ap_timeout: 1min               # after 1 min without Wi-Fi
 
 captive_portal:          # on the fallback AP: pick a Wi-Fi network from a phone
 
 improv_serial:           # first Wi-Fi setup over USB from https://web.esphome.io
 
 api:
+  id: api_server
   encryption:
     key: !secret api_encryption_key
   reboot_timeout: 0s     # don't reboot when Home Assistant is away; Wi-Fi has its own timeout
@@ -54,39 +70,53 @@ ota:
 
 # Updates are written to the inactive half of the flash and only booted when complete.
 # The bootloader then runs the new firmware on trial: if it resets before it is
-# confirmed, the previous firmware comes back. It is confirmed only once Wi-Fi has
-# stayed up for 60 s (script below), so an update that can't reach the network rolls
-# back by itself at the next reboot (wifi reboot_timeout).
+# confirmed, the previous firmware comes back. confirm_firmware (below) confirms it
+# only after Wi-Fi is up AND an API client (Home Assistant, `esphome logs`) has been
+# connected for 2 minutes: that proves the device is reachable and that its key,
+# which is also the OTA key, is the one you hold. Firmware still on trial after
+# 30 minutes reboots, and the bootloader rolls it back.
 safe_mode:
   id: safe_mode_ctrl
-  boot_is_good_after: 1h           # last resort; normally confirm_firmware does it
+  boot_is_good_after: 24h          # last resort; normally confirm_firmware does it
   boot_is_good_on_shutdown: false  # a restart alone doesn't prove the update works
-  num_attempts: 10                 # 10 boots without confirming: start in safe mode
-  reboot_timeout: 5min
+  num_attempts: 10                 # 10 boots in a row without confirming: safe mode
+  reboot_timeout: 15min            # how long safe mode waits for an upload
 
 globals:
   - id: firmware_confirmed
     type: bool
     restore_value: false
     initial_value: "false"
+  - id: confirm_ticks
+    type: int
+    restore_value: false
+    initial_value: "0"
 
-script:
-  - id: confirm_firmware
-    mode: restart
+interval:
+  - interval: 15s
+    id: confirm_firmware
     then:
-      - delay: 60s
-      - if:
-          condition:
-            and:
-              - wifi.connected:
-              - lambda: "return !id(firmware_confirmed);"
-          then:
-            - lambda: "id(firmware_confirmed) = true;"
-            - logger.log:
-                level: INFO
-                format: "Wi-Fi up for 60 s: firmware confirmed"
-            - safe_mode.mark_successful:
-                id: safe_mode_ctrl
+      - lambda: |-
+          if (id(firmware_confirmed))
+            return;
+          esp_ota_img_states_t st;
+          const bool on_trial =
+              esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK &&
+              st == ESP_OTA_IMG_PENDING_VERIFY;
+          if (wifi::global_wifi_component->is_connected() && id(api_server).is_connected()) {
+            if (++id(confirm_ticks) < 8)   // 8 x 15 s = 2 minutes in a row
+              return;
+            id(firmware_confirmed) = true;
+            id(safe_mode_ctrl).mark_successful();   // confirms the image, clears the boot counter
+            ESP_LOGI("firmware", "Wi-Fi and API up for 2 min: firmware confirmed");
+            id(firmware_state).publish_state("confirmed");
+            return;
+          }
+          id(confirm_ticks) = 0;
+          if (on_trial && millis() > 30UL * 60UL * 1000UL) {
+            ESP_LOGE("firmware", "Not confirmed after 30 min: rebooting to roll back");
+            App.reboot();
+          }
 
 # Web UI on http://<hostname>.local/ : live state, controls and the live log.
 # The log is streamed to the browser only, nothing is stored on the device.
@@ -110,6 +140,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac
+      ref: v2.7.0          # a tag, so a rebuild never picks up untested code
     components: [panasonic_ac, runtime_name]
 
 # Hostname and friendly name, editable in the web UI and in Home Assistant.
@@ -139,6 +170,14 @@ sensor:
       sorting_group_id: grp_device
 
 text_sensor:
+  - platform: template
+    id: firmware_state
+    name: "Firmware state"
+    icon: mdi:shield-check
+    entity_category: diagnostic
+    update_interval: never
+    web_server:
+      sorting_group_id: grp_device
   - platform: wifi_info
     ip_address:
       name: "IP address"

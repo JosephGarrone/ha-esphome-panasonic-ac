@@ -27,7 +27,7 @@ jobs:
       - name: Prepare config
         run: |
           mkdir -p build
-          sed 's|type: git|type: local|; s|url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac|path: ../components|' \
+          sed 's|type: git|type: local|; s|url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac|path: ../components|; /^ *ref: /d' \
             esp32-c6-supermini.yaml.example > build/esp32-c6-supermini.yaml
           {
             echo 'wifi_ssid: "ci"'
@@ -53,15 +53,22 @@ jobs:
             || { echo "::error::bootloader rollback is not enabled"; exit 1; }
           grep -q '^CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y' "$sdk" \
             || { echo "::error::flash size is not 4MB (the SuperMini has 4MB)"; exit 1; }
-          grep -q '#define USE_OTA_ROLLBACK' "$dir/src/esphome/core/defines.h" \
-            || { echo "::error::USE_OTA_ROLLBACK is not defined, safe_mode won't confirm or roll back updates"; exit 1; }
+          for d in USE_OTA_ROLLBACK USE_OTA_ENCRYPTION_REQUIRED USE_WEBSERVER_OTA USE_WEBSERVER_AUTH USE_CAPTIVE_PORTAL USE_WIFI_AP; do
+            grep -q "#define $d\b" "$dir/src/esphome/core/defines.h" \
+              || { echo "::error::$d missing: a way to update or recover over Wi-Fi is not built in"; exit 1; }
+          done
+          grep -q 'should_enter_safe_mode' "$dir/src/main.cpp" || { echo "::error::safe mode not built in"; exit 1; }
+          grep -q 'mark_successful' "$dir/src/main.cpp" || { echo "::error::confirm_firmware not built in"; exit 1; }
           csv=$(find "$dir" -name partitions.csv -not -path '*/managed_components/*' | head -n1)
           [ -n "$csv" ] || { echo "::error::partitions.csv not found"; exit 1; }
           cat "$csv"
           slots=$(grep -cE '^app[01], *app, *ota_[01],' "$csv")
           [ "$slots" -eq 2 ] || { echo "::error::expected two OTA app slots, found $slots"; exit 1; }
-          slot=$(awk -F', *' '$1=="app0"{print $5}' "$csv")
-          slot=$((slot))
+          # The board keeps the partition table from its first USB flash (OTA never
+          # rewrites it), so the slot size is fixed: a build that disagrees is wrong.
+          slot=$((0x1C0000))
+          built=$(awk -F', *' '$1=="app0"{print $5}' "$csv")
+          [ "$((built))" -eq "$slot" ] || { echo "::error::app0 is $built, the board has 0x1C0000"; exit 1; }
           ota=$(stat -c %s "$(find build/.esphome/build -name firmware.ota.bin | head -n1)")
           echo "firmware.ota.bin: $ota bytes, OTA slot: $slot bytes ($((ota * 100 / slot))% used)"
           [ "$ota" -lt $((slot * 90 / 100)) ] || { echo "::error::firmware uses over 90% of its OTA slot"; exit 1; }

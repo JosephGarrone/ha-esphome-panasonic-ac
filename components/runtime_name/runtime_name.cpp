@@ -73,13 +73,14 @@ void RuntimeName::apply_() {
     return;
 
   // Start from the compiled-in names, which already carry the MAC suffix if it is enabled
-  size_t host_len = App.get_name().size();
-  memcpy(hostname_buf, App.get_name().c_str(), std::min(host_len, sizeof(hostname_buf) - 1));
-  size_t friendly_len = App.get_friendly_name().size();
-  memcpy(friendly_buf, App.get_friendly_name().c_str(), std::min(friendly_len, sizeof(friendly_buf) - 1));
+  // (clamped: ESPHome allows a longer friendly_name than the 63 characters stored here)
+  size_t host_len = std::min(App.get_name().size(), sizeof(hostname_buf) - 1);
+  memcpy(hostname_buf, App.get_name().c_str(), host_len);
+  size_t friendly_len = std::min(App.get_friendly_name().size(), sizeof(friendly_buf) - 1);
+  memcpy(friendly_buf, App.get_friendly_name().c_str(), friendly_len);
 
   if (has_host) {
-    size_t n = strlen(this->stored_.hostname);
+    size_t n = strnlen(this->stored_.hostname, HOSTNAME_MAX);
     memcpy(hostname_buf, this->stored_.hostname, n);
     if (SUFFIX_LEN > 0) {
       memcpy(hostname_buf + n, "-000000", SUFFIX_LEN);
@@ -87,7 +88,7 @@ void RuntimeName::apply_() {
     host_len = n + SUFFIX_LEN;
   }
   if (has_friendly) {
-    size_t n = strlen(this->stored_.friendly_name);
+    size_t n = strnlen(this->stored_.friendly_name, FRIENDLY_NAME_MAX);
     memcpy(friendly_buf, this->stored_.friendly_name, n);
     if (SUFFIX_LEN > 0) {
       memcpy(friendly_buf + n, " 000000", SUFFIX_LEN);
