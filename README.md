@@ -21,6 +21,7 @@ An open source alternative for the Panasonic wi-fi adapter that works locally wi
 
 - [About this fork](#️-about-this-fork)
 - [Migrating from DomiStyle](#-migrating-from-domistyleesphome-panasonic-ac)
+- [Build guide: ESP32-C6 SuperMini on CN-CNT](#-build-guide-esp32-c6-supermini-on-cn-cnt)
 - [Features](#-features)
 - [Supported hardware](#-supported-hardware)
 - [Requirements](#-requirements)
@@ -72,6 +73,90 @@ For a detailed list of all new features, bug fixes, and improvements, please che
    **Do NOT compare with `nullptr`** — `StringRef` comparison with `nullptr` causes a crash.
 
 4. **Compile and flash**.
+
+## 🧰 Build guide: ESP32-C6 SuperMini on CN-CNT
+
+This is the reference build for this fork: an ESP32-C6 SuperMini, a 4-channel BSS138 level shifter and a 5-pin JST PA cable plugged into the AC's **CN-CNT** port (the port the CZ-TACG1 adapter uses). It costs well under AU$20 and fits where the original adapter sat.
+
+### What to buy
+
+| Part | Qty | Where | Pick this option | Notes |
+|---|:-:|---|---|---|
+| ESP32-C6 SuperMini | 1 | [AliExpress](https://www.aliexpress.com/item/1005007676682081.html) | 1 pcs | USB-C, Wi-Fi 6, 4 MB flash, ceramic antenna |
+| 4-channel BSS138 level shifter (HV/LV) | 1 | [AliExpress](https://www.aliexpress.com/item/1005013387936855.html) | 4 channel | 15.1 × 12.6 mm, 10 kΩ pull-ups on both sides. Only 2 channels are used |
+| JST PA 2.0 mm 5-pin cable, single ended | 1 | [AliExpress](https://www.aliexpress.com/item/1005009104511411.html) | 5P, Single Ended, 20 cm | The plug is a PAP-05V-S housing and mates with CN-CNT |
+| Heat-shrink tubing, 26–28 AWG hook-up wire | – | any | – | Silicone wire is easiest inside the AC |
+| *Optional:* 470 µF 10 V electrolytic capacitor | 1 | any | – | Across 5V and GND at the ESP, smooths Wi-Fi current peaks on the AC's 5 V supply |
+
+You also need a soldering iron, a multimeter and a USB-C data cable for the first flash.
+
+### Connector pinouts
+
+**CN-CNT (on the AC), 9600 baud, 8 data bits, even parity, 1 stop bit, 5 V logic**
+
+| Pin | Signal | Direction | Your cable colour¹ | Connect to |
+|:-:|---|---|---|---|
+| 1 | +5 V (keep the load under 250 mA) | AC → | **blue** | shifter **HV** (powers everything) |
+| 2 | TX, AC transmits | AC → ESP | **green** | shifter **HV2** |
+| 3 | RX, AC receives | ESP → AC | **yellow** | shifter **HV1** |
+| 4 | **+12 V** | AC → | **black** | **nothing**: cut short, insulate with heat-shrink |
+| 5 | GND | – | **red** | shifter **GND** (HV side) |
+
+Pin 1 is on the left when you hold the plug with its lock tab towards you and the wires pointing down. The same order is in the [HeishaMon CN-CNT pinout](https://github.com/Egyras/HeishaMon) and in the [connector photo](images/cztacg1/connector.jpg) below (that photo labels RX/TX from the ESP's side).
+
+¹ Colours are for the cable linked above, as delivered to the maintainer; these harnesses are not colour-standardised. **On this cable red is GND and black is +12 V**, the opposite of what the colours suggest. **Identify the wires by measurement (below), not by colour.**
+
+**ESP32-C6 SuperMini** (component side up, USB at the top)
+
+| Left edge, top to bottom | Right edge, top to bottom |
+|---|---|
+| TX (GPIO16), RX (GPIO17), GPIO0, GPIO1, **GPIO2**, **GPIO3**, GPIO4, GPIO5, GPIO6, GPIO7 | **5V**, **GND**, **3V3**, GPIO20, GPIO19, GPIO18, GPIO15, GPIO14, GPIO9, GPIO8 |
+
+GPIO2 and GPIO3 are used for the AC because they are not strapping pins and the boot ROM does not print to them. GPIO16/17 (the pins labelled TX/RX) carry the ROM boot messages at power-up, which would put junk on the AC bus. GPIO8 is the RGB LED, GPIO9 the BOOT button, GPIO15 the blue LED (on when high), GPIO12/13 are USB.
+
+**Level shifter** (component side up): one header reads `HV1 HV2 HV GND HV3 HV4`, the other `LV1 LV2 LV GND LV3 LV4`. The two GND pads are the same net.
+
+### Wiring
+
+| From | To | Wire | Purpose |
+|---|---|---|---|
+| CN-CNT pin 1 (+5 V) | shifter **HV** | cable blue | 5 V supply |
+| shifter **HV** | ESP **5V** | red | powers the ESP from the AC |
+| CN-CNT pin 5 (GND) | shifter **GND** (HV side) | cable red | ground |
+| shifter **GND** (LV side) | ESP **GND** | black | ground |
+| ESP **3V3** | shifter **LV** | orange | 3.3 V reference for the shifter |
+| ESP **GPIO2** (TX) | shifter **LV1** | purple | ESP → AC |
+| shifter **HV1** | CN-CNT pin 3 (AC RX) | cable yellow | ESP → AC |
+| CN-CNT pin 2 (AC TX) | shifter **HV2** | cable green | AC → ESP |
+| shifter **LV2** | ESP **GPIO3** (RX) | cyan | AC → ESP |
+| CN-CNT pin 4 (+12 V) | – | cable black | **not connected**, cut and insulate |
+
+![Wiring diagram](images/esp32-c6-supermini-wiring.svg)
+
+Keep the ESP-side wires short (5–8 cm). Put heat-shrink over every joint and over the whole shifter, and keep the ESP's antenna end (the end away from USB) clear of metal in the AC.
+
+### Before you connect anything: measure
+
+Do these in order. Stop at the first one that doesn't match.
+
+1. **Board side, unpowered.** Resistance from ESP 5V to GND and from 3V3 to GND must not be a short (it should read well over 100 Ω). Continuity from ESP GND to both shifter GND pads.
+2. **Board side, on USB only (nothing plugged into the AC).** ESP 3V3 ≈ 3.3 V, shifter HV ≈ 5 V, LV1 and LV2 ≈ 3.3 V, HV1 and HV2 ≈ 5 V (pulled up through the shifter). Then unplug USB.
+3. **Cable, unpowered.** Beep each loose wire end to the cavity it comes out of, and write down which colour is in cavity 1 (left, lock tab towards you, wires down) through 5. Compare with the table above.
+4. **AC side, live.** Switch the AC's supply off, plug the cable into CN-CNT, keep the loose ends apart, switch the supply back on and measure **at the loose ends only**, black probe on pin 5:
+   - pin 1 ≈ **+5 V**
+   - pin 4 ≈ **+12 V**
+   - pin 2 (AC TX) ≈ 5 V idle, flickering lower when the AC talks
+   - pin 3 (AC RX) ≈ 0–5 V, depends on the unit (it is an input)
+
+   If +12 V shows anywhere other than pin 4, or +5 V anywhere other than pin 1, **stop**: your plug is the other way round or the cable is wired differently. Switch the supply off again before soldering the cable to the shifter.
+
+The CN-CNT pins are live whenever the AC has mains power, even when the unit is "off". Mains terminals are exposed near the connector on most indoor units: isolate the AC at the breaker before you touch anything inside it.
+
+### Power
+
+The ESP runs from CN-CNT's 5 V pin. Average draw is about 80–120 mA with short Wi-Fi peaks above 300 mA. If the ESP resets or drops off Wi-Fi only when powered from the AC, lower the transmit power (the example config uses `output_power: 10dB`) and add the optional 470 µF capacitor.
+
+**Never connect USB while the board is plugged into the AC.** On the SuperMini the 5V pin is the USB VBUS net, so your PC and the AC would feed each other. Flash the first firmware over USB with the AC disconnected; every later update goes over Wi-Fi.
 
 ---
 
