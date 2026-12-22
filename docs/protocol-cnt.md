@@ -54,6 +54,7 @@ These are guesses to test, not findings:
 
 - **24/25**: the `FF` separators split bytes 18–26 into three groups of two values, and the first two groups are inside/outside temperatures. Indoor coil (heat-exchanger) and outdoor pipe temperatures are the obvious candidates; `80` would mean this unit doesn't report them.
 - **13**: changes with the operating state on some units. Compressor frequency or a target/limit value are candidates; compare it against the outdoor unit's sound while the compressor ramps.
+  On a CS-RZ18RKR in Cool (room 25 °C): `30` and `32` alternate while the unit is off or just switched on, and it went `32` → `22` within a minute of dropping the setpoint from 24 °C to 16 °C. So bit 1 (`0x02`) flips on its own and bit 4 (`0x10`) cleared with the bigger demand, which fits a demand or compressor-stage field better than a temperature.
 - **16/17**: could be timer or error-code state. Set an on/off timer on the remote and watch them.
 - **31–33**: change on their own over time. Possibly a running counter (operating hours, energy) or a second power figure. Log them over an hour of steady running.
 - **8, 9, 11**: part of the 10-byte state block that is echoed back in commands, so they may hold settings the remote can change (timers, a filter flag, nanoe-G on models that have it).
