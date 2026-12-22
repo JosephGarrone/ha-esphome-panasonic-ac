@@ -59,7 +59,7 @@ api:
   id: api_server
   encryption:
     key: !secret api_encryption_key
-  reboot_timeout: 0s     # don't reboot when Home Assistant is away; Wi-Fi has its own timeout
+  reboot_timeout: 6h     # no API client for 6 h: reboot (recovers "on Wi-Fi but unreachable")
 
 # Two independent ways to update over Wi-Fi, each with its own secret, so change
 # at most one of them per update and the other still gets you in.
@@ -103,7 +103,10 @@ interval:
           const bool on_trial =
               esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK &&
               st == ESP_OTA_IMG_PENDING_VERIFY;
-          if (wifi::global_wifi_component->is_connected() && id(api_server).is_connected()) {
+          bool api_ok = false;   // an authenticated client, not just an open socket
+          for (const auto &client : id(api_server).active_clients())
+            api_ok |= client->is_authenticated();
+          if (wifi::global_wifi_component->is_connected() && api_ok) {
             if (++id(confirm_ticks) < 8)   // 8 x 15 s = 2 minutes in a row
               return;
             id(firmware_confirmed) = true;

@@ -24,6 +24,7 @@ An open source alternative for the Panasonic wi-fi adapter that works locally wi
 - [Build guide: ESP32-C6 SuperMini on CN-CNT](#-build-guide-esp32-c6-supermini-on-cn-cnt)
 - [Web UI and device name](#-web-ui-and-device-name)
 - [Updating over Wi-Fi](#-updating-over-wi-fi)
+  - [Adding it to Home Assistant](#adding-it-to-home-assistant)
 - [Features](#-features)
 - [Supported hardware](#-supported-hardware)
 - [Requirements](#-requirements)
@@ -222,16 +223,19 @@ Once the boards are heatshrunk and the cable is plugged into the AC, I can't rea
 
 * **Two copies of the firmware.** The 4 MB flash holds two 1.75 MB firmware slots. An update is written to the slot that isn't running, and the device only switches to it once the whole image has arrived and checks out. If the upload is cut off, by Wi-Fi or by power, the old firmware keeps running.
 * **New firmware runs on trial.** After an update the bootloader boots the new firmware as untested. It is only confirmed once **Wi-Fi is up and an API client (Home Assistant, or `esphome logs`) has stayed connected for 2 minutes**. That proves more than "it boots": the device is reachable from my network, and its API key, which is also the OTA key, is the one I have. If it crashes or resets before then, the bootloader goes back to the previous firmware.
-* **Unconfirmed means rolled back.** Firmware still on trial after 30 minutes reboots, and the previous firmware comes back. Without Wi-Fi at all it reboots after 15 minutes (`wifi: reboot_timeout`), with the same result. So an update with a wrong Wi-Fi password, a bad static IP or a broken API rolls itself back.
+* **Unconfirmed means rolled back.** Firmware still on trial after 30 minutes reboots, and the previous firmware comes back. Without Wi-Fi at all it reboots after 15 minutes (`wifi: reboot_timeout`, held off while a phone is on the fallback access point), with the same result. So an update with a wrong Wi-Fi password, a bad static IP or a broken API rolls itself back.
+* **On Wi-Fi but unreachable.** If no API client connects for 6 hours (`api: reboot_timeout`), it reboots. That covers a confirmed firmware that sits on Wi-Fi but can't be reached, at the cost of a reboot if Home Assistant is down that long.
 * **Safe mode for crash loops.** If confirmed firmware restarts 10 times in a row without getting confirmed, the next boot is safe mode for 15 minutes. See [Safe mode](#safe-mode) for what works there.
-* **Fallback access point.** If the device can't join any network for 1 minute, it starts its own Wi-Fi network, **Panasonic AC setup** (password `wifi_password_fallback`), where I can pick a new network from my phone. It keeps trying the known networks in the background.
+* **Fallback access point.** If the device can't join any network for 1 minute, it starts its own Wi-Fi network, **Panasonic AC setup** (password `wifi_password_fallback`), where I can pick a new network from my phone. It keeps trying the known networks in the background. A network picked there replaces the networks in the config until the next changed build.
 * **Two ways to upload**, each with its own secret: the ESPHome dashboard or `esphome upload` (encrypted with the API key), and the upload form in the web UI (behind the web UI login).
 
 The web UI and Home Assistant show a **Firmware state** sensor: `flashed over USB`, `on trial` or `confirmed`. The trial and roll back come from the **bootloader**, and an update over Wi-Fi never replaces the bootloader, so the first USB flash must be built from this config. If Firmware state ever shows `NO ROLLBACK`, the bootloader on the board can't roll back: flash it over USB again before it goes into the AC.
 
 > **Updating while Home Assistant is down:** nothing confirms the update, so it rolls back after 30 minutes. Run `esphome logs esp32-c6-supermini.yaml --device <ip>` for 2 minutes after the upload instead; that connects to the API too.
 
-> **Don't restart it while it's on trial.** The Restart button, or a rename from the web UI, during those first minutes undoes the update. Wait for `confirmed`.
+> **Don't restart it or upload again while it's on trial.** The Restart button, or a rename from the web UI, during those first minutes undoes the update. Starting another upload confirms the trial firmware and writes over the previous good one, so wait for `confirmed` first.
+
+> **Keep these blocks in your copy of the config:** `esphome: includes/on_boot`, `wifi:` (`reboot_timeout`, `ap:`), `captive_portal:`, `api:` (`encryption`), `ota:`, `safe_mode:`, `globals:`, `interval:` (`confirm_firmware`) and the `firmware_state` text sensor. CI only checks the example. Without `ota:` or `safe_mode:` ESPHome turns rollback off and confirms every firmware at boot; with the default `safe_mode:` any firmware that runs for a minute is confirmed, reachable or not.
 
 ### Build with the tested ESPHome version
 
@@ -260,7 +264,16 @@ Change the API key and the web password one at a time, so that if the new one is
 1. With the board **not** connected to the AC, plug it into your PC over USB.
 2. Copy `esp32-c6-supermini.yaml.example` to `esp32-c6-supermini.yaml`, fill in `secrets.yaml`, and run `esphome run esp32-c6-supermini.yaml`.
 3. If the device can't join your Wi-Fi, set the network over USB with [ESPHome Web](https://web.esphome.io) (Improv), or join **Panasonic AC setup** from your phone and pick the network there.
-4. Add it to Home Assistant with the API key.
+4. Add it to Home Assistant (below).
+
+### Adding it to Home Assistant
+
+1. With the device on your Wi-Fi, open Home Assistant: **Settings → Devices & services**. It normally shows up as a discovered **ESPHome** device; press **Add**. If it doesn't, press **Add integration → ESPHome** and enter its IP address (or `panasonic-ac.local`), port 6053.
+2. When asked for the **encryption key**, paste `api_encryption_key` from `secrets.yaml`.
+3. Pick an area. The climate entity, sensors and the **Firmware state** diagnostic sensor appear under the new device.
+4. Within about 2 minutes, Firmware state reads `confirmed`.
+
+If you use the ESPHome add-on (dashboard) in Home Assistant, you can build and upload from there too: copy your YAML and `secrets.yaml` into its config folder. Make sure the add-on's ESPHome version matches `requirements.txt`.
 
 ### Prove it on the bench before it goes into the AC
 
@@ -298,7 +311,7 @@ Home Assistant has to reach it on the new network too, or updates there won't be
 
 ### Safe mode
 
-Safe mode is a cut-down start: Wi-Fi, the fallback access point and the dashboard upload, for 15 minutes, then a normal reboot. In safe mode:
+Safe mode is a cut-down start: Wi-Fi, the fallback access point with its network picker, and the dashboard upload, for 15 minutes, then a normal reboot. In safe mode:
 
 * only `esphome upload --device <ip>` (or `panasonic-ac.local`) works, and only with the **API key**. There's no web UI, no web upload, no Home Assistant and no log;
 * the name is the one compiled in (`panasonic-ac`), not one set from the web UI.
@@ -314,6 +327,8 @@ To get into it, press **Restart in safe mode** in the web UI or Home Assistant. 
 | New firmware boots but can't be reached or confirmed | Wait up to 30 minutes. It reboots and rolls back. |
 | Firmware that was fine keeps crashing | After 10 boots it starts in [safe mode](#safe-mode) for 15 minutes: upload a fix with the API key. |
 | Wi-Fi network changed or gone | Join **Panasonic AC setup** from a phone and pick the new network. |
+| Need to upload while it's on its fallback network | Join **Panasonic AC setup** from a laptop and run `esphome upload esp32-c6-supermini.yaml --device 192.168.4.1` (API key). The web UI isn't available there. |
+| On Wi-Fi but can't be reached | It reboots after 6 hours without an API client; or switch the AC off and on at the isolator. |
 | Forgot the API key | Copy it from Home Assistant, or upload through the web UI with the web login. |
 | Forgot the web password | Upload with the API key from the ESPHome dashboard or `esphome upload`. |
 | Lost the API key and the web password, or the network is gone and the fallback password is lost | USB: take it out of the AC. |
