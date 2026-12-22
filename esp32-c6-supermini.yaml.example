@@ -241,6 +241,43 @@ switch:
       sorting_group_id: grp_ac
       sorting_weight: -10
 
+# The web UI's climate control only shows mode and temperatures, so fan speed and
+# preset (Powerful, Quiet, iAUTO-X/Auto Comfort) get their own dropdowns. They drive
+# the same climate entity Home Assistant uses.
+select:
+  - platform: template
+    name: "Fan speed"
+    icon: mdi:fan
+    options: ["Automatic", "1", "2", "3", "4", "5"]
+    update_interval: 2s
+    lambda: |-
+      auto mode = id(${climate_id}).get_custom_fan_mode();
+      if (mode.empty())
+        return {};
+      return mode.str();
+    set_action:
+      - lambda: |-
+          auto call = id(${climate_id}).make_call();
+          call.set_fan_mode(x.c_str(), x.size());
+          call.perform();
+    web_server: {sorting_group_id: grp_ac, sorting_weight: 1}
+  - platform: template
+    name: "Preset"
+    icon: mdi:tune-variant
+    options: ["Normal", "Powerful", "Quiet", "Auto Comfort"]
+    update_interval: 2s
+    lambda: |-
+      auto preset = id(${climate_id}).get_custom_preset();
+      if (preset.empty())
+        return {};
+      return preset.str();
+    set_action:
+      - lambda: |-
+          auto call = id(${climate_id}).make_call();
+          call.set_preset(x.c_str(), x.size());
+          call.perform();
+    web_server: {sorting_group_id: grp_ac, sorting_weight: 2}
+
 time:
   - platform: homeassistant    # for the midnight reset of Energy today
     id: ha_time
@@ -256,7 +293,7 @@ climate:
   - platform: panasonic_ac
     id: "${climate_id}"
     type: cnt
-    name: "Air conditioner"    # mode, target temperature, fan, swing, presets
+    name: "Air conditioner"    # mode and target temperature (fan and preset have dropdowns below)
     web_server:
       sorting_group_id: grp_ac
       sorting_weight: 0

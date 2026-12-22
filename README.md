@@ -182,7 +182,7 @@ The ESP runs from CN-CNT's 5 V pin. It draws about 80–120 mA on average, with 
 
 The [ESP32-C6 example config](esp32-c6-supermini.yaml.example) turns on ESPHome's web server, so the device has its own page at `http://<hostname>.local/` (or its IP address):
 
-* a **Power** switch (on brings back the last mode), the **Air conditioner** control (mode, target temperature, fan, swing, presets), inside and outside temperature, **Power** in watts and **Energy today** in kWh
+* a **Power** switch (on brings back the last mode), the **Air conditioner** control (mode and target temperature), **Fan speed** and **Preset** dropdowns (the web page's climate control has no place for them; Home Assistant shows them in its climate card), the two swings, inside and outside temperature, **Power** in watts and **Energy today** in kWh
 * the live log, streamed to your browser while the page is open. Nothing is stored on the device
 * Wi-Fi signal, uptime, IP address and firmware version
 * restart buttons and a firmware upload (OTA) form
