@@ -189,7 +189,7 @@ The [ESP32-C6 example config](esp32-c6-supermini.yaml.example) turns on ESPHome'
 
 The page asks for the `web_username` and `web_password` from `secrets.yaml`.
 
-The UI is served from the device (`local: true`), so it works without internet access.
+The UI is served from the device (`local: true`), so it works without internet access. The stock UI draws a faint history graph behind every number, with its minimum and maximum as small stray numbers on the right; `web/hide-history-graphs.js` turns that off. Drop the `js_include:` line if you'd rather have the graphs.
 
 ### Setting the hostname
 
@@ -262,7 +262,7 @@ Change the API key and the web password one at a time, so that if the new one is
 ### First flash (USB, on the bench)
 
 1. With the board **not** connected to the AC, plug it into your PC over USB.
-2. Copy `esp32-c6-supermini.yaml.example` to `esp32-c6-supermini.yaml`, fill in `secrets.yaml`, and run `esphome run esp32-c6-supermini.yaml`.
+2. Copy `esp32-c6-supermini.yaml.example` to `esp32-c6-supermini.yaml`, and the `web/` folder next to it. Fill in `secrets.yaml`, and run `esphome run esp32-c6-supermini.yaml`.
 3. If the device can't join your Wi-Fi, set the network over USB with [ESPHome Web](https://web.esphome.io) (Improv), or join **Panasonic AC setup** from your phone and pick the network there.
 4. Add it to Home Assistant (below).
 

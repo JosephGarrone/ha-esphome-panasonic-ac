@@ -27,6 +27,7 @@ jobs:
       - name: Prepare config
         run: |
           mkdir -p build
+          cp -r web build/
           sed 's|type: git|type: local|; s|url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac|path: ../components|; /^ *ref: /d' \
             esp32-c6-supermini.yaml.example > build/esp32-c6-supermini.yaml
           {

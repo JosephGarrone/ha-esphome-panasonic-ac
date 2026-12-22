@@ -130,6 +130,7 @@ web_server:
     username: !secret web_username
     password: !secret web_password
   local: true            # serve the UI from the device, works without internet
+  js_include: "web/hide-history-graphs.js"   # no faint graph behind each number; copy web/ next to this file
   log: true
   sorting_groups:
     - id: grp_ac
