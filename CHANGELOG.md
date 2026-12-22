@@ -10,6 +10,7 @@ ESP32-C6 SuperMini build guide, a web UI and a hostname you can change at run ti
 - **Web UI**: the example config turns on ESPHome's web server (version 3, served from the device): live state and controls, the live log streamed to the browser, Wi-Fi and device info, restart buttons and firmware upload.
 - **`runtime_name` component**: Hostname and Friendly name text entities in the web UI and Home Assistant. The value is stored in flash and applied at boot, before Wi-Fi, mDNS and the API start; changing it restarts the device. Invalid hostnames are rejected. Tested on the host platform (`tests/test_runtime_name.py`).
 - **Offset sliders keep their value across restarts**: `current_temperature_offset_number` and `outside_temperature_offset_number` were reset to the static offset (or 0) on every boot.
+- **`raw_response` and `log_unknown_bytes` (CNT)**: a diagnostic text sensor with the last poll response as hex, and an option that logs every change of a byte the component does not decode yet. Meant for working out the rest of the protocol from the web UI's live log.
 - **CI**: GitHub Actions builds the ESP32-C6 firmware (uploaded as an artifact) and runs the simulated-AC tests on every push. ESPHome is pinned in `requirements.txt` (2026.12.2).
 
 ### 🐛 Bug Fixes

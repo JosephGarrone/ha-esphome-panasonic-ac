@@ -131,3 +131,10 @@ climate:
       name: "Inside Temperature"
     defrost_sensor:
       name: "Defrost Status"
+    # Helps decode the rest of the protocol: raw poll response as hex, and a log line
+    # whenever a byte that is not decoded yet changes. See README "Helping decode the protocol".
+    raw_response:
+      name: "Raw response"
+      web_server:
+        sorting_group_id: grp_device
+    log_unknown_bytes: true

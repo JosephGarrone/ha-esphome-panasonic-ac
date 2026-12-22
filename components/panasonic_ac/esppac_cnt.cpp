@@ -777,6 +777,7 @@ void PanasonicACCNT::handle_packet() {
   if (this->rx_buffer_[0] == POLL_HEADER) {
     this->data = std::vector<uint8_t>(this->rx_buffer_.begin() + 2, this->rx_buffer_.begin() + 12);
 
+    this->report_raw_response_();
     this->verify_cmd_();
     this->set_data(true);
     this->action = determine_action();
@@ -786,6 +787,67 @@ void PanasonicACCNT::handle_packet() {
       this->state_ = ACState::Ready;  // Mark as ready after first poll
   } else {
     ESP_LOGD(TAG, "Received unknown packet");
+  }
+}
+
+/*
+ * Diagnostics
+ */
+
+// Poll response bytes (index in the packet, 0 = header) the component decodes. Everything else is not understood yet.
+static bool is_decoded_byte(size_t index, size_t size) {
+  switch (index) {
+    case 0:   // Header
+    case 1:   // Length
+    case 2:   // Mode and power
+    case 3:   // Target temperature * 2
+    case 4:   // Mild dry
+    case 5:   // Fan speed
+    case 6:   // Swing
+    case 7:   // Preset, nanoeX, Econavi
+    case 10:  // Eco
+    case 12:  // Operation state (compressor)
+    case 14:  // Defrost
+    case 18:  // Inside temperature
+    case 19:  // Outside temperature
+    case 21:  // Inside temperature (second copy)
+    case 22:  // Outside temperature (second copy)
+    case 28:  // Power, low byte
+    case 29:  // Power, high byte
+    case 30:  // Power offset
+      return true;
+    default:
+      return index + 1 == size;  // Checksum
+  }
+}
+
+void PanasonicACCNT::report_raw_response_() {
+  const auto &rx = this->rx_buffer_;
+
+  if (this->raw_response_sensor_ != nullptr) {
+    // "70 20 | 34 2B 80 ..." without header, length and checksum, so it only changes when the state does
+    std::string hex;
+    hex.reserve(rx.size() * 3);
+    char buf[4];
+    for (size_t i = 2; i + 1 < rx.size(); i++) {
+      snprintf(buf, sizeof(buf), i + 2 < rx.size() ? "%02X " : "%02X", rx[i]);
+      hex += buf;
+    }
+    if (this->raw_response_sensor_->state != hex)
+      this->raw_response_sensor_->publish_state(hex);
+  }
+
+  if (this->log_unknown_bytes_) {
+    if (this->last_response_.size() == rx.size()) {
+      for (size_t i = 0; i < rx.size(); i++) {
+        if (!is_decoded_byte(i, rx.size()) && rx[i] != this->last_response_[i])
+          ESP_LOGI(TAG, "Unknown byte %u changed: %02X -> %02X", (unsigned) i, this->last_response_[i], rx[i]);
+      }
+    } else if (!this->last_response_.empty()) {
+      ESP_LOGI(TAG, "Poll response length changed: %u -> %u bytes", (unsigned) this->last_response_.size(),
+               (unsigned) rx.size());
+    }
+    this->last_response_ = rx;
   }
 }
 

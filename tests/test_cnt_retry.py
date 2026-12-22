@@ -47,6 +47,7 @@ class FakeAC:
         self.polls = []
         self.applied = None  # Called after a control frame was handled
         self.poll_delay = 0.05
+        self.extra = [0x00] * 6  # Bytes 12-17 of the poll response, mostly not decoded yet
         self.buffer = b""
         asyncio.get_running_loop().add_reader(self.fd, self.read)
 
@@ -76,7 +77,7 @@ class FakeAC:
                     self.applied(len(self.commands))
 
     def respond(self):
-        response = frame(0x70, self.state + [0x00] * 6 + [22, 5, 0xFF] + [0x80] * 13)
+        response = frame(0x70, self.state + self.extra + [22, 5, 0xFF] + [0x80] * 13)
         asyncio.get_running_loop().call_later(self.poll_delay, os.write, self.fd, response)
 
 
@@ -414,6 +415,18 @@ async def disabled(d):
     assert d.count("resend") == 0
 
 
+async def unknown_bytes(d):
+    raw = d.states[d.keys["Raw"]].state
+    assert raw.startswith("44 2C 80 50 36"), raw
+    d.ac.extra[1] = 0x2D  # Byte 13, not decoded
+    d.ac.extra[0] = 0x44  # Byte 12 is decoded (operation state), must not be logged
+    await asyncio.sleep(5.5)
+    assert d.count("Unknown byte 13 changed: 00 -> 2D") == 1, d.logs
+    assert d.count("Unknown byte 12") == 0
+    raw = d.states[d.keys["Raw"]].state
+    assert raw.split()[10:12] == ["44", "2D"], raw
+
+
 SUITES = [
     (
         {},
@@ -438,6 +451,7 @@ SUITES = [
             revert_select_while_pending,
             poll_sent_before_command,
             off_is_retried,
+            unknown_bytes,
         ],
     ),
     ({"command_retries": "2", "command_confirm_delay": "500ms"}, [retries_and_delay_options]),

@@ -35,6 +35,7 @@ An open source alternative for the Panasonic wi-fi adapter that works locally wi
   - [Temperature offsets](#temperature-offsets)
   - [Command verification (CNT)](#command-verification-cnt)
   - [8/15 °C heating (CNT)](#815-c-heating-cnt)
+  - [Helping decode the protocol (CNT)](#helping-decode-the-protocol-cnt)
 - [Hardware installation](#-hardware-installation)
 
 ---
@@ -330,6 +331,8 @@ Alternatively, add `refresh: always` to the `external_components` entry (on the 
 | `outside_temperature_offset_number` | Number | CNT + WLAN | Exposes a slider to Home Assistant to dynamically change the outside temperature offset. The value is kept across restarts |
 | `current_temperature_sensor` | Sensor ID | CNT only | Use an external sensor for current temperature instead of the AC's internal sensor (see [details](#using-an-external-temperature-sensor)) |
 | `compressor_action` | bool | CNT only | Derive the climate action (Cooling/Heating/Idle) from the AC's real compressor state instead of the temperature heuristic. Default `false`. Falls back automatically if the AC model reports an unexpected value. During a defrost cycle the action is reported as `Idle`, since the unit is not conditioning the room |
+| `raw_response` | Text Sensor | CNT only | The last poll response as hex (without header, length and checksum), for decoding bytes that aren't understood yet. Diagnostic entity |
+| `log_unknown_bytes` | bool | CNT only | Log at `INFO` every time a byte the component does not decode changes, e.g. `Unknown byte 13 changed: 2D -> 31`. Default `false`. See [Helping decode the protocol](#helping-decode-the-protocol-cnt) |
 | `command_retries` | int | CNT only | How often a command is resent if the AC does not report it back (0 to 10, default `5`). `0` disables the verification and sends every command exactly once (see [details](#command-verification-cnt)) |
 | `command_confirm_delay` | time | CNT only | Delay before the extra poll that verifies a command, repeated up to 5 times while the AC does not answer (`250ms` to `5s`, default `1s`) |
 
@@ -528,6 +531,25 @@ There are two ways to use it in Home Assistant, from the dashboard or in any aut
 > - **A setpoint below 16 °C in Heat always enters 8/15**, also when an automation sets it. With the switch configured, an automation that sets e.g. 14 °C at night turns the fan to maximum.
 
 While 8/15 is on, fan and preset changes are reverted (logged at `DEBUG`). In other modes a setpoint below 16 °C is raised to 16 °C. The switch also follows 8/15 set with the IR remote. Verified on a Panasonic CS-NZ25YKE-1.
+
+### Helping decode the protocol (CNT)
+
+The CN-CNT poll response is 35 bytes long, and only part of it is understood. Bytes 8, 9, 11, 13, 15–17, 24, 25, 27 and 31–33 (counting the header as byte 0) are not decoded yet. Bytes 20, 23 and 26 read FF and look like separators between groups of sensor values. To help work out what they are:
+
+```yaml
+climate:
+  - platform: panasonic_ac
+    type: cnt
+    raw_response:
+      name: "Raw response"
+    log_unknown_bytes: true
+```
+
+Then open the device's web UI, keep the log open and change one thing at a time on the IR remote (timer, filter reset, powerful, a big setpoint change, and so on). Each line like `Unknown byte 13 changed: 2D -> 31` tells you which byte followed which change. If you find something, please open an issue with the log.
+
+### Troubleshooting: a valid checksum doesn't prove a connection
+
+A floating RX pin can pick up the ESP's own TX and hand it back cleanly enough to pass the checksum, so the log shows "received" packets and fake state with nothing connected ([DomiStyle#195](https://github.com/DomiStyle/esphome-panasonic-ac/issues/195)). The component ignores an exact echo of its own request, but if the state looks wrong, check that the GPIO numbers in your config are the ones printed next to the pins on your ESP module, not labels on a carrier board.
 
 ---
 

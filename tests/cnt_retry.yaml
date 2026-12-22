@@ -41,5 +41,8 @@ climate:
       name: Eco
     mild_dry_switch:
       name: Mild Dry
+    raw_response:
+      name: Raw
+    log_unknown_bytes: true
     command_retries: ${command_retries}
     command_confirm_delay: ${command_confirm_delay}

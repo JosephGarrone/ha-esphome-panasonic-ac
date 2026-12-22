@@ -3,6 +3,7 @@
 #include "esphome/components/climate/climate.h"
 #include "esphome/components/climate/climate_mode.h"
 #include "esppac.h"
+#include "esphome/components/text_sensor/text_sensor.h"
 
 namespace esphome {
 namespace panasonic_ac {
@@ -51,10 +52,19 @@ class PanasonicACCNT : public PanasonicAC {
     this->command_confirm_delay_ = command_confirm_delay;
   }
 
+  // Diagnostics for decoding the rest of the poll response
+  void set_raw_response_sensor(text_sensor::TextSensor *sensor) { this->raw_response_sensor_ = sensor; }
+  void set_log_unknown_bytes(bool log) { this->log_unknown_bytes_ = log; }
+
   void setup() override;
   void loop() override;
 
  protected:
+  text_sensor::TextSensor *raw_response_sensor_ = nullptr;
+  bool log_unknown_bytes_ = false;
+  std::vector<uint8_t> last_response_;  // Previous poll response, to log which unknown bytes changed
+  void report_raw_response_();
+
   ACState state_ = ACState::Initializing;  // Stores the internal state of the AC, used during initialization
 
   climate::ClimateTraits traits() override;

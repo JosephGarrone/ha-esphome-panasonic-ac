@@ -7,9 +7,9 @@ from esphome.const import (
 )
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import uart, climate, sensor, select, switch, binary_sensor, number
+from esphome.components import uart, climate, sensor, select, switch, binary_sensor, number, text_sensor
 
-AUTO_LOAD = ["switch", "sensor", "select", "binary_sensor", "number"]
+AUTO_LOAD = ["switch", "sensor", "select", "binary_sensor", "number", "text_sensor"]
 DEPENDENCIES = ["uart"]
 
 panasonic_ac_ns = cg.esphome_ns.namespace("panasonic_ac")
@@ -51,6 +51,8 @@ CONF_DEFROST_SENSOR = "defrost_sensor"
 CONF_COMPRESSOR_ACTION = "compressor_action"
 CONF_COMMAND_RETRIES = "command_retries"
 CONF_COMMAND_CONFIRM_DELAY = "command_confirm_delay"
+CONF_RAW_RESPONSE = "raw_response"
+CONF_LOG_UNKNOWN_BYTES = "log_unknown_bytes"
 CONF_WLAN = "wlan"
 CONF_CNT = "cnt"
 
@@ -99,6 +101,10 @@ PANASONIC_CNT_SCHEMA = {
     cv.Optional(CONF_MILD_DRY_SWITCH): SWITCH_SCHEMA,
     cv.Optional(CONF_HEAT_8_15_SWITCH): SWITCH_SCHEMA,
     cv.Optional(CONF_CURRENT_TEMPERATURE_SENSOR): cv.use_id(sensor.Sensor),
+    cv.Optional(CONF_RAW_RESPONSE): text_sensor.text_sensor_schema(
+        icon="mdi:hexadecimal", entity_category="diagnostic"
+    ),
+    cv.Optional(CONF_LOG_UNKNOWN_BYTES, default=False): cv.boolean,
     cv.Optional(CONF_CURRENT_POWER_CONSUMPTION): sensor.sensor_schema(
         unit_of_measurement=UNIT_WATT,
         accuracy_decimals=0,
@@ -169,6 +175,13 @@ async def to_code(config):
 
     if CONF_COMMAND_CONFIRM_DELAY in config:
         cg.add(var.set_command_confirm_delay(config[CONF_COMMAND_CONFIRM_DELAY]))
+
+    if CONF_RAW_RESPONSE in config:
+        sens = await text_sensor.new_text_sensor(config[CONF_RAW_RESPONSE])
+        cg.add(var.set_raw_response_sensor(sens))
+
+    if config.get(CONF_LOG_UNKNOWN_BYTES):
+        cg.add(var.set_log_unknown_bytes(True))
 
     if CONF_CURRENT_POWER_CONSUMPTION in config:
         sens = await sensor.new_sensor(config[CONF_CURRENT_POWER_CONSUMPTION])
