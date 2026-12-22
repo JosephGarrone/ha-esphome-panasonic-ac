@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **`log_unknown_bytes` also logs changes of decoded bytes** (by name, such as `Byte 3 (target temperature) changed: 30 -> 20`), so a change in an unknown byte can be lined up with what the AC was doing. Power bytes change on every poll and stay out of it.
+
 ## [2.7.0] – 2026-12-22
 
 ESP32-C6 SuperMini build guide, a web UI and a hostname you can change at run time.

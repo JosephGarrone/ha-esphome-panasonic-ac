@@ -821,6 +821,27 @@ static bool is_decoded_byte(size_t index, size_t size) {
   }
 }
 
+// Name of a decoded byte for the change log, or nullptr for bytes that change on every poll (power) or carry
+// no state (header, length, checksum)
+static const char *decoded_byte_name(size_t index) {
+  switch (index) {
+    case 2: return "mode and power";
+    case 3: return "target temperature";
+    case 4: return "mild dry";
+    case 5: return "fan speed";
+    case 6: return "swing";
+    case 7: return "preset";
+    case 10: return "eco";
+    case 12: return "operation state";
+    case 14: return "defrost";
+    case 18: return "inside temperature";
+    case 19: return "outside temperature";
+    case 21: return "inside temperature 2";
+    case 22: return "outside temperature 2";
+    default: return nullptr;
+  }
+}
+
 void PanasonicACCNT::report_raw_response_() {
   const auto &rx = this->rx_buffer_;
 
@@ -840,8 +861,14 @@ void PanasonicACCNT::report_raw_response_() {
   if (this->log_unknown_bytes_) {
     if (this->last_response_.size() == rx.size()) {
       for (size_t i = 0; i < rx.size(); i++) {
-        if (!is_decoded_byte(i, rx.size()) && rx[i] != this->last_response_[i])
+        if (rx[i] == this->last_response_[i])
+          continue;
+        // Decoded bytes are logged too, so an unknown byte's change can be lined up with what the AC was doing
+        if (!is_decoded_byte(i, rx.size())) {
           ESP_LOGI(TAG, "Unknown byte %u changed: %02X -> %02X", (unsigned) i, this->last_response_[i], rx[i]);
+        } else if (const char *name = decoded_byte_name(i)) {
+          ESP_LOGI(TAG, "Byte %u (%s) changed: %02X -> %02X", (unsigned) i, name, this->last_response_[i], rx[i]);
+        }
       }
     } else if (!this->last_response_.empty()) {
       ESP_LOGI(TAG, "Poll response length changed: %u -> %u bytes", (unsigned) this->last_response_.size(),

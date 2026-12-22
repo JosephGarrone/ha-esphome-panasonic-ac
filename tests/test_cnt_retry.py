@@ -423,6 +423,8 @@ async def unknown_bytes(d):
     await asyncio.sleep(5.5)
     assert d.count("Unknown byte 13 changed: 00 -> 2D") == 1, d.logs
     assert d.count("Unknown byte 12") == 0
+    assert d.count("Byte 12 (operation state) changed: ") == 1, d.logs
+    assert d.count("Byte 28") == 0  # power bytes change on every poll and are not logged
     raw = d.states[d.keys["Raw"]].state
     assert raw.split()[10:12] == ["44", "2D"], raw
 
