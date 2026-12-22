@@ -189,7 +189,7 @@ The [ESP32-C6 example config](esp32-c6-supermini.yaml.example) turns on ESPHome'
 
 The page asks for the `web_username` and `web_password` from `secrets.yaml`.
 
-The UI is served from the device (`local: true`), so it works without internet access. The stock UI draws a faint history graph behind every number, with its minimum and maximum as small stray numbers on the right; `web/hide-history-graphs.js` turns that off. Drop the `js_include:` line if you'd rather have the graphs.
+The stock UI draws a faint history graph behind every number, with its minimum and maximum as small stray numbers on the right; `web/hide-history-graphs.js` (loaded with `js_include`) turns that off. ESPHome only loads `js_include` when the UI comes from the internet, so the example uses `local: false`: your browser fetches the page code from oi.esphome.io, while the data, controls and log still come straight from the device. If you'd rather it work with no internet at all, set `local: true` and drop `js_include:`, and you get the graphs back.
 
 ### Setting the hostname
 

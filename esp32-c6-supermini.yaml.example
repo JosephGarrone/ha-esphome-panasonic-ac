@@ -133,7 +133,10 @@ web_server:
     type: digest
     username: !secret web_username
     password: !secret web_password
-  local: true            # serve the UI from the device, works without internet
+  # The page loads the UI from oi.esphome.io (its icons come from the internet either
+  # way). `local: true` would serve it from the device, but the built-in page never
+  # loads js_include, so the history graphs would come back.
+  local: false
   js_include: "web/hide-history-graphs.js"   # no faint graph behind each number; copy web/ next to this file
   log: true
   sorting_groups:
