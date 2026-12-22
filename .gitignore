@@ -18,3 +18,7 @@ CLAUDE.local.md
 # Environment / secrets
 .env
 .env.*
+# Printed case: build output (renders/ is committed)
+!/hardware/case/src/
+/hardware/case/stl/
+/hardware/case/print/
