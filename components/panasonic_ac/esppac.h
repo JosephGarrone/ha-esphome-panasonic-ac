@@ -13,7 +13,7 @@ namespace esphome {
 
 namespace panasonic_ac {
 
-static const char *const VERSION = "2.6.6";
+static const char *const VERSION = "2.7.0";
 
 static const size_t MAX_RX_BUFFER_SIZE = 1024;  // Maximum receive buffer size to prevent OOM from UART noise.
                                                // Some WLAN units answer the handshake with ~300 bytes.
@@ -23,8 +23,10 @@ static const uint8_t MIN_TEMPERATURE = 16;     // Minimum temperature as reporte
 static const uint8_t MAX_TEMPERATURE = 30;     // Maximum temperature as supported by Panasonic app
 static const float TEMPERATURE_STEP = 0.5;     // Steps the temperature can be set in
 static const float TEMPERATURE_TOLERANCE = 2;  // The tolerance to allow when checking the climate state
-static const uint8_t TEMPERATURE_THRESHOLD =
+static const int16_t TEMPERATURE_THRESHOLD =
     100;  // Maximum temperature the AC can report before considering the temperature as invalid
+static const int16_t TEMPERATURE_THRESHOLD_LOW =
+    -60;  // Minimum temperature the AC can report before considering the temperature as invalid
 
 enum class CommandType { Normal, Response, Resend };
 
@@ -103,8 +105,8 @@ class PanasonicAC : public Component, public uart::UARTDevice, public climate::C
 
   void read_data();
 
-  void update_outside_temperature(int8_t temperature);
-  void update_current_temperature(int8_t temperature);
+  void update_outside_temperature(int8_t raw);
+  void update_current_temperature(int8_t raw);
   void update_target_temperature(uint8_t raw_value);
   void update_swing_horizontal(const StringRef &swing);
   void update_swing_vertical(const StringRef &swing);
@@ -113,7 +115,7 @@ class PanasonicAC : public Component, public uart::UARTDevice, public climate::C
   void update_econavi(bool econavi);
   void update_mild_dry(bool mild_dry);
   void update_heat_8_15(bool heat_8_15);
-  void update_current_power_consumption(int16_t power);
+  void update_current_power_consumption(int32_t power);
   void update_defrost(bool defrost);
   bool has_valid_external_temperature_sensor() const;
 

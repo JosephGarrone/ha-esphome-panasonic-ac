@@ -62,11 +62,12 @@ void PanasonicAC::read_data() {
   }
 }
 
-void PanasonicAC::update_outside_temperature(int8_t temperature) {
-  ESP_LOGV(TAG, "Received outside temperature %d", temperature);
-  temperature += this->outside_temperature_offset_;
+void PanasonicAC::update_outside_temperature(int8_t raw) {
+  ESP_LOGV(TAG, "Received outside temperature %d", raw);
+  // int16_t: raw + offset can leave the int8_t range and wrap around
+  const int16_t temperature = raw + this->outside_temperature_offset_;
 
-  if (temperature > TEMPERATURE_THRESHOLD) {
+  if (temperature > TEMPERATURE_THRESHOLD || temperature < TEMPERATURE_THRESHOLD_LOW) {
     ESP_LOGW(TAG, "Received out of range outside temperature: %d", temperature);
     return;
   }
@@ -78,11 +79,11 @@ void PanasonicAC::update_outside_temperature(int8_t temperature) {
   }
 }
 
-void PanasonicAC::update_current_temperature(int8_t temperature) {
-  ESP_LOGV(TAG, "Received current temperature %d", temperature);
-  temperature += this->current_temperature_offset_;
+void PanasonicAC::update_current_temperature(int8_t raw) {
+  ESP_LOGV(TAG, "Received current temperature %d", raw);
+  const int16_t temperature = raw + this->current_temperature_offset_;
 
-  if (temperature > TEMPERATURE_THRESHOLD) {
+  if (temperature > TEMPERATURE_THRESHOLD || temperature < TEMPERATURE_THRESHOLD_LOW) {
     ESP_LOGW(TAG, "Received out of range inside temperature: %d", temperature);
     return;
   }
@@ -219,7 +220,11 @@ climate::ClimateAction PanasonicAC::determine_action() {
   return climate::CLIMATE_ACTION_IDLE;
 }
 
-void PanasonicAC::update_current_power_consumption(int16_t power) {
+void PanasonicAC::update_current_power_consumption(int32_t power) {
+  if (power < 0) {
+    ESP_LOGV(TAG, "Power consumption below zero (%d), reporting 0", (int) power);
+    power = 0;
+  }
   if (this->current_power_consumption_sensor_ != nullptr && this->current_power_consumption_sensor_->state != power) {
     this->current_power_consumption_sensor_->publish_state(
         power);  // Set current power consumption

@@ -189,8 +189,9 @@ static bool determine_heat_8_15(const std::vector<uint8_t> &state) {
   return state[0] == 0x44 && has_heat_8_15_settings(state);
 }
 
-static uint16_t determine_power_consumption(uint8_t byte_28, uint8_t byte_29, uint8_t offset) {
-  return (uint16_t) (byte_28 + (byte_29 * 256)) - offset;
+// Signed: the offset byte can be larger than the value, which used to wrap around to about 65 kW
+static int32_t determine_power_consumption(uint8_t byte_28, uint8_t byte_29, uint8_t offset) {
+  return (int32_t) (byte_28 + (byte_29 * 256)) - offset;
 }
 
 void PanasonicACCNT::setup() {
@@ -232,9 +233,10 @@ static size_t find_packet_start(const std::vector<uint8_t> &buf) {
 void PanasonicACCNT::loop() {
   PanasonicAC::read_data();
 
-  if (millis() - this->last_read_ > READ_TIMEOUT &&
-      !this->rx_buffer_.empty())  // Check if our read timed out and we received something
-  {
+  // Handle the packet as soon as its length byte says it is complete, or when the line went quiet. Waiting for the
+  // timeout alone splits a packet whenever the main loop is busy (Wi-Fi, web server log streaming) mid-packet.
+  if (!this->rx_buffer_.empty() &&
+      (is_complete_packet(this->rx_buffer_, 0) || millis() - this->last_read_ > READ_TIMEOUT)) {
     log_packet(this->rx_buffer_);
 
     size_t start = find_packet_start(this->rx_buffer_);
@@ -522,7 +524,7 @@ void PanasonicACCNT::set_data(bool set) {
     }
 
     if (this->current_power_consumption_sensor_ != nullptr && this->rx_buffer_.size() >= 31) {
-      uint16_t power_consumption = determine_power_consumption(
+      int32_t power_consumption = determine_power_consumption(
           this->rx_buffer_[28], this->rx_buffer_[29], this->rx_buffer_[30]);
       this->update_current_power_consumption(power_consumption);
     }
