@@ -58,3 +58,4 @@ jobs:
       - run: python tests/test_cnt_retry.py
       - run: python tests/test_cnt_heat_8_15.py
       - run: python tests/test_wlan_variants.py
+      - run: python tests/test_runtime_name.py

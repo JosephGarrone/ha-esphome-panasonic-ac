@@ -1,0 +1,25 @@
+# Runs runtime_name on the ESPHome host platform, see test_runtime_name.py
+esphome:
+  name: runtime-name-test
+  friendly_name: "Runtime Name Test"
+
+host:
+
+logger:
+  level: DEBUG
+
+api:
+  port: 16055
+  reboot_timeout: 0s
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [runtime_name]
+
+runtime_name:
+  hostname:
+    name: "Hostname"
+  friendly_name:
+    name: "Friendly name"

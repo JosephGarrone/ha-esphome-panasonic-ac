@@ -29,12 +29,83 @@ wifi:
     ssid: "${friendly_name} setup"
     password: !secret wifi_password_fallback
 
-captive_portal:
+captive_portal:          # fallback AP: set Wi-Fi from a phone if the network is not found
+
+improv_serial:           # first Wi-Fi setup over USB from https://web.esphome.io
 
 api:
 
 ota:
-  platform: esphome
+  - platform: esphome
+  - platform: web_server # upload a new firmware from the web UI
+
+# Web UI on http://<hostname>.local/ : live state, controls and the live log.
+# The log is streamed to the browser only, nothing is stored on the device.
+web_server:
+  version: 3
+  local: true            # serve the UI from the device, works without internet
+  log: true
+  sorting_groups:
+    - id: grp_ac
+      name: "Air conditioner"
+      sorting_weight: 10
+    - id: grp_device
+      name: "Device"
+      sorting_weight: 20
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac
+    components: [panasonic_ac, runtime_name]
+
+# Hostname and friendly name, editable in the web UI and in Home Assistant.
+# Stored in flash, applied at boot; changing one restarts the device.
+runtime_name:
+  hostname:
+    name: "Hostname"
+    web_server:
+      sorting_group_id: grp_device
+  friendly_name:
+    name: "Friendly name"
+    web_server:
+      sorting_group_id: grp_device
+
+status_led:
+  pin: GPIO15            # blue LED: blinks while not connected
+
+sensor:
+  - platform: wifi_signal
+    name: "Wi-Fi signal"
+    update_interval: 60s
+    web_server:
+      sorting_group_id: grp_device
+  - platform: uptime
+    name: "Uptime"
+    web_server:
+      sorting_group_id: grp_device
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "IP address"
+      web_server:
+        sorting_group_id: grp_device
+  - platform: version
+    name: "ESPHome version"
+    hide_timestamp: true
+    web_server:
+      sorting_group_id: grp_device
+
+button:
+  - platform: restart
+    name: "Restart"
+    web_server:
+      sorting_group_id: grp_device
+  - platform: safe_mode
+    name: "Restart in safe mode"
+    web_server:
+      sorting_group_id: grp_device
 
 uart:
   tx_pin: GPIO2    # -> shifter LV1 -> HV1 -> CN-CNT pin 3 (AC RX)
@@ -43,17 +114,13 @@ uart:
   parity: EVEN
   rx_buffer_size: 256
 
-external_components:
-  - source:
-      type: git
-      url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac
-    components: [panasonic_ac]
-
 climate:
   - platform: panasonic_ac
     id: "${climate_id}"
     type: cnt
     name: "Interface"
+    web_server:
+      sorting_group_id: grp_ac
     horizontal_swing_select:
       name: "Horizontal Swing Mode"
     vertical_swing_select:
