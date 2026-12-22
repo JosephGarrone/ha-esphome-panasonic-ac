@@ -151,7 +151,7 @@ external_components:
   - source:
       type: git
       url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac
-      ref: v2.7.0          # a tag, so a rebuild never picks up untested code
+      ref: v2.7.1          # a tag, so a rebuild never picks up untested code
     components: [panasonic_ac, runtime_name]
 
 # Hostname and friendly name, editable in the web UI and in Home Assistant.

@@ -239,7 +239,7 @@ The web UI and Home Assistant show a **Firmware state** sensor: `flashed over US
 
 ### Build with the tested ESPHome version
 
-This config is tested with the ESPHome version in [`requirements.txt`](requirements.txt), and it pulls the components from a tag (`ref: v2.7.0`), so a rebuild never picks up something new by accident. Build with that version (`pip install -r requirements.txt`). Before moving to a newer ESPHome, I flash it to a spare SuperMini on the bench and repeat the bench test there first: the sealed board keeps its bootloader from the first flash forever.
+This config is tested with the ESPHome version in [`requirements.txt`](requirements.txt), and it pulls the components from a tag (`ref: v2.7.1`), so a rebuild never picks up something new by accident. Build with that version (`pip install -r requirements.txt`). Before moving to a newer ESPHome, I flash it to a spare SuperMini on the bench and repeat the bench test there first: the sealed board keeps its bootloader from the first flash forever.
 
 ### secrets.yaml
 

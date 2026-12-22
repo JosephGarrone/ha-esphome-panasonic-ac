@@ -1,8 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [2.7.1] – 2026-12-22
 
 - **`log_unknown_bytes` also logs changes of decoded bytes** (by name, such as `Byte 3 (target temperature) changed: 30 -> 20`), so a change in an unknown byte can be lined up with what the AC was doing. Power bytes change on every poll and stay out of it.
+- **Fan speed and Preset dropdowns in the example config**: the web page's climate control shows only mode and temperatures, so these drive the climate from the web page. They update from the climate's state, only when it changes.
 
 ## [2.7.0] – 2026-12-22
 
