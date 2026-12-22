@@ -174,12 +174,6 @@ The ESP runs from CN-CNT's 5 V pin. It draws about 80–120 mA on average, with 
 
 **Never connect USB while the board is plugged into the AC.** The SuperMini's 5V pin is the USB VBUS net, so your PC and the AC would feed each other. Do the first flash over USB with the AC disconnected; every update after that goes over Wi-Fi.
 
-### Case
-
-I print a small two-part case for it: [hardware/case](hardware/case/). The boards sit on their own header legs (soldered legs down, wires on the top), the cable is clamped where it leaves, and the USB-C port stays reachable. Two M3×8 screws and two M3 nuts hold it shut.
-
-![Printed case, exploded view](hardware/case/renders/ac_controller_case_exploded.png)
-
 ---
 
 ## 🖥️ Web UI and device name

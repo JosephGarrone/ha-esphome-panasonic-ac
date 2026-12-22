@@ -1,11 +1,5 @@
 # Changelog
 
-## [Unreleased]
-
-### ✨ New Features
-
-- **Printed case** for the ESP32-C6 SuperMini build (`hardware/case/`, OpenSCAD): the SuperMini and the level shifter sit on their own header legs in slotted rails, pegs under the lid keep them down, the five-wire cable is clamped where it leaves, and the USB-C port stays open. Two prints, no supports, 2× M3×8 + 2× M3 nut. `build.ps1` / `build.sh` export STLs, Bambu 3MFs and the renders.
-
 ## [2.7.0] – 2026-12-22
 
 ESP32-C6 SuperMini build guide, a web UI and a hostname you can change at run time.
