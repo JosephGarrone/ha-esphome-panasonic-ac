@@ -86,7 +86,7 @@ On top of that, this fork adds:
 
 ## 🧰 Build guide: ESP32-C6 SuperMini on CN-CNT
 
-This is the build I use: an ESP32-C6 SuperMini, a 4-channel BSS138 level shifter and a 5-pin JST PA cable plugged into the AC's **CN-CNT** port (the port the CZ-TACG1 adapter uses). The parts cost well under AU$20, and the result fits where the original adapter sat.
+This is the build I use: an ESP32-C6 SuperMini, a 4-channel BSS138 level shifter and a 5-pin JST PA cable plugged into the AC's **CN-CNT** port (the port the CZ-TACG1 adapter uses). The parts cost well under AU$20, and the result fits where the original adapter sat. It runs my **Panasonic CS-RZ18RKR**: state, control, temperatures and power all work, and updates over Wi-Fi were tested on it running from the AC's own 5 V.
 
 ### What to buy
 
@@ -182,7 +182,7 @@ The ESP runs from CN-CNT's 5 V pin. It draws about 80–120 mA on average, with 
 
 The [ESP32-C6 example config](esp32-c6-supermini.yaml.example) turns on ESPHome's web server, so the device has its own page at `http://<hostname>.local/` (or its IP address):
 
-* the live state of the AC (mode, temperatures, fan, swing, presets, switches) with controls
+* a **Power** switch (on brings back the last mode), the **Air conditioner** control (mode, target temperature, fan, swing, presets), inside and outside temperature, **Power** in watts and **Energy today** in kWh
 * the live log, streamed to your browser while the page is open. Nothing is stored on the device
 * Wi-Fi signal, uptime, IP address and firmware version
 * restart buttons and a firmware upload (OTA) form
@@ -365,6 +365,7 @@ Works on the ESP8266 but **ESP32 is preferred** for the multiple hardware serial
 
 | Indoor unit | Outdoor unit | Port / `type` | Source |
 | ----------- | ------------ | ------------- | ------ |
+| CS-RZ18RKR  | CU-RZ18RKR   | CN-CNT / `cnt` | Mine: ESP32-C6 SuperMini, wired and configured as in the [build guide](#-build-guide-esp32-c6-supermini-on-cn-cnt), running since December 2026 |
 | CS-E12QKEW  | multi-split  | CN-CNT / `cnt` | duczz (upstream maintainer) |
 | CS-Z35CKEW  | CU-Z35CKE    | CN-CNT / `cnt` | [@mtm-scorpion in #2](https://github.com/duczz/ha-esphome-panasonic-ac/issues/2#issuecomment-7443298757) |
 | CS-NZ25YKE-1 | –           | CN-CNT / `cnt` | [@niklas2233 in #7](https://github.com/duczz/ha-esphome-panasonic-ac/pull/7) (incl. 8/15 °C heating) |
