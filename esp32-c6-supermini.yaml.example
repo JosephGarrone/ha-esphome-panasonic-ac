@@ -177,6 +177,7 @@ sensor:
       - multiply: 0.001        # W -> kW, so the total is in kWh
     web_server:
       sorting_group_id: grp_ac
+      sorting_weight: 31
   - platform: wifi_signal
     name: "Wi-Fi signal"
     update_interval: 60s
@@ -255,6 +256,7 @@ climate:
     name: "Air conditioner"    # mode, target temperature, fan, swing, presets
     web_server:
       sorting_group_id: grp_ac
+      sorting_weight: 0
     compressor_action: true    # Cooling / Heating / Idle from the real compressor state
     on_state:
       - lambda: |-
@@ -265,26 +267,34 @@ climate:
       name: "Power"            # the AC's own estimate, indoor + outdoor unit
       web_server:
         sorting_group_id: grp_ac
+        sorting_weight: 30
     # Only switches for buttons your remote has (see README "All options"). Powerful,
     # Quiet and Auto Comfort (iAUTO-X on some remotes) are presets of the climate entity.
     # eco_switch:
     #   name: "Economy"
+    #   web_server: {sorting_group_id: grp_ac, sorting_weight: 5}
     # nanoex_switch:
     #   name: "nanoe X"
     # econavi_switch:
     #   name: "Econavi"
     # mild_dry_switch:
     #   name: "Mild dry"
+    # Everything below sits in the "Air conditioner" group of the web UI, in this order.
     horizontal_swing_select:
-      name: "Horizontal Swing Mode"
+      name: "Horizontal swing"
+      web_server: {sorting_group_id: grp_ac, sorting_weight: 10}
     vertical_swing_select:
-      name: "Vertical Swing Mode"
-    outside_temperature:
-      name: "Outside Temperature"
+      name: "Vertical swing"
+      web_server: {sorting_group_id: grp_ac, sorting_weight: 11}
     inside_temperature:
-      name: "Inside Temperature"
+      name: "Inside temperature"
+      web_server: {sorting_group_id: grp_ac, sorting_weight: 20}
+    outside_temperature:
+      name: "Outside temperature"
+      web_server: {sorting_group_id: grp_ac, sorting_weight: 21}
     defrost_sensor:
-      name: "Defrost Status"
+      name: "Defrosting"
+      web_server: {sorting_group_id: grp_ac, sorting_weight: 40}
     # Helps decode the rest of the protocol: raw poll response as hex, and a log line
     # whenever a byte that is not decoded yet changes. See README "Helping decode the protocol".
     raw_response:
