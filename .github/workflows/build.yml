@@ -1,0 +1,60 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    name: ESP32-C6 SuperMini firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: pip install -r requirements.txt
+      - name: Cache ESP-IDF
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/esphome
+          key: esphome-idf-${{ hashFiles('requirements.txt') }}
+      - name: Prepare config
+        run: |
+          mkdir -p build
+          sed 's|type: git|type: local|; s|url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac|path: ../components|' \
+            esp32-c6-supermini.yaml.example > build/esp32-c6-supermini.yaml
+          printf 'wifi_ssid: "ci"\nwifi_password: "ci-password"\nwifi_password_fallback: "ci-fallback"\n' > build/secrets.yaml
+      - name: Validate
+        run: esphome config build/esp32-c6-supermini.yaml
+      - name: Compile
+        run: esphome compile build/esp32-c6-supermini.yaml
+      - name: Collect firmware
+        run: |
+          mkdir -p out
+          find build/.esphome/build -name 'firmware.factory.bin' -exec cp {} out/ \;
+          find build/.esphome/build -name 'firmware.ota.bin' -exec cp {} out/ \;
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esp32-c6-supermini-firmware
+          path: out/
+
+  host-tests:
+    name: Host tests (simulated AC)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: pip install -r requirements.txt
+      - run: python tests/test_cnt_retry.py
+      - run: python tests/test_cnt_heat_8_15.py
+      - run: python tests/test_wlan_variants.py
