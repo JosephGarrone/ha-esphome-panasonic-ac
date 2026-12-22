@@ -22,27 +22,80 @@ logger:
   hardware_uart: USB_SERIAL_JTAG   # keep logs off the AC pins
 
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
+  # More than one network is fine: list the new one here before you retire the old one.
+  networks:
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
   output_power: 10dB               # CN-CNT 5 V is a small supply, keep Wi-Fi peaks down
-  ap:
+  reboot_timeout: 15min            # no Wi-Fi for 15 min: reboot (an untested update rolls back here)
+  ap:                              # fallback access point after 1 min without Wi-Fi
     ssid: "${friendly_name} setup"
     password: !secret wifi_password_fallback
+  on_connect:
+    - script.execute: confirm_firmware
+  on_disconnect:
+    - script.stop: confirm_firmware
 
-captive_portal:          # fallback AP: set Wi-Fi from a phone if the network is not found
+captive_portal:          # on the fallback AP: pick a Wi-Fi network from a phone
 
 improv_serial:           # first Wi-Fi setup over USB from https://web.esphome.io
 
 api:
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s     # don't reboot when Home Assistant is away; Wi-Fi has its own timeout
 
+# Two independent ways to update over Wi-Fi, each with its own secret, so change
+# at most one of them per update and the other still gets you in.
 ota:
-  - platform: esphome
-  - platform: web_server # upload a new firmware from the web UI
+  - platform: esphome    # ESPHome dashboard / `esphome upload`, encrypted with the api key
+    encryption: {}
+  - platform: web_server # firmware upload form in the web UI (uses the web UI login)
+
+# Updates are written to the inactive half of the flash and only booted when complete.
+# The bootloader then runs the new firmware on trial: if it resets before it is
+# confirmed, the previous firmware comes back. It is confirmed only once Wi-Fi has
+# stayed up for 60 s (script below), so an update that can't reach the network rolls
+# back by itself at the next reboot (wifi reboot_timeout).
+safe_mode:
+  id: safe_mode_ctrl
+  boot_is_good_after: 1h           # last resort; normally confirm_firmware does it
+  boot_is_good_on_shutdown: false  # a restart alone doesn't prove the update works
+  num_attempts: 10                 # 10 boots without confirming: start in safe mode
+  reboot_timeout: 5min
+
+globals:
+  - id: firmware_confirmed
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+script:
+  - id: confirm_firmware
+    mode: restart
+    then:
+      - delay: 60s
+      - if:
+          condition:
+            and:
+              - wifi.connected:
+              - lambda: "return !id(firmware_confirmed);"
+          then:
+            - lambda: "id(firmware_confirmed) = true;"
+            - logger.log:
+                level: INFO
+                format: "Wi-Fi up for 60 s: firmware confirmed"
+            - safe_mode.mark_successful:
+                id: safe_mode_ctrl
 
 # Web UI on http://<hostname>.local/ : live state, controls and the live log.
 # The log is streamed to the browser only, nothing is stored on the device.
 web_server:
   version: 3
+  auth:
+    type: digest
+    username: !secret web_username
+    password: !secret web_password
   local: true            # serve the UI from the device, works without internet
   log: true
   sorting_groups:

@@ -29,11 +29,42 @@ jobs:
           mkdir -p build
           sed 's|type: git|type: local|; s|url: https://github.com/JosephGarrone/ha-esphome-panasonic-ac|path: ../components|' \
             esp32-c6-supermini.yaml.example > build/esp32-c6-supermini.yaml
-          printf 'wifi_ssid: "ci"\nwifi_password: "ci-password"\nwifi_password_fallback: "ci-fallback"\n' > build/secrets.yaml
+          {
+            echo 'wifi_ssid: "ci"'
+            echo 'wifi_password: "ci-password"'
+            echo 'wifi_password_fallback: "ci-fallback"'
+            echo 'web_username: "admin"'
+            echo 'web_password: "ci-web-password"'
+            echo "api_encryption_key: \"$(head -c 32 /dev/urandom | base64)\""
+          } > build/secrets.yaml
       - name: Validate
         run: esphome config build/esp32-c6-supermini.yaml
       - name: Compile
         run: esphome compile build/esp32-c6-supermini.yaml
+      - name: Check the build can be updated over Wi-Fi
+        # The device ends up sealed inside the AC, so a build that can't take an
+        # OTA update or roll one back must fail here, not on the wall.
+        run: |
+          set -eu
+          dir=build/.esphome/build/panasonic-ac
+          sdk="$dir/sdkconfig.panasonic-ac"
+          echo "sdkconfig: $sdk"
+          grep -Eq '^CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y|^CONFIG_BOOTLOADER_APP_ROLLBACK=y' "$sdk" \
+            || { echo "::error::bootloader rollback is not enabled"; exit 1; }
+          grep -q '^CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y' "$sdk" \
+            || { echo "::error::flash size is not 4MB (the SuperMini has 4MB)"; exit 1; }
+          grep -q '#define USE_OTA_ROLLBACK' "$dir/src/esphome/core/defines.h" \
+            || { echo "::error::USE_OTA_ROLLBACK is not defined, safe_mode won't confirm or roll back updates"; exit 1; }
+          csv=$(find "$dir" -name partitions.csv -not -path '*/managed_components/*' | head -n1)
+          [ -n "$csv" ] || { echo "::error::partitions.csv not found"; exit 1; }
+          cat "$csv"
+          slots=$(grep -cE '^app[01], *app, *ota_[01],' "$csv")
+          [ "$slots" -eq 2 ] || { echo "::error::expected two OTA app slots, found $slots"; exit 1; }
+          slot=$(awk -F', *' '$1=="app0"{print $5}' "$csv")
+          slot=$((slot))
+          ota=$(stat -c %s "$(find build/.esphome/build -name firmware.ota.bin | head -n1)")
+          echo "firmware.ota.bin: $ota bytes, OTA slot: $slot bytes ($((ota * 100 / slot))% used)"
+          [ "$ota" -lt $((slot * 90 / 100)) ] || { echo "::error::firmware uses over 90% of its OTA slot"; exit 1; }
       - name: Collect firmware
         run: |
           mkdir -p out
