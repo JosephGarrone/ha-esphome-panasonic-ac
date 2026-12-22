@@ -265,6 +265,16 @@ climate:
       name: "Power"            # the AC's own estimate, indoor + outdoor unit
       web_server:
         sorting_group_id: grp_ac
+    # Only switches for buttons your remote has (see README "All options"). Powerful,
+    # Quiet and Auto Comfort (iAUTO-X on some remotes) are presets of the climate entity.
+    # eco_switch:
+    #   name: "Economy"
+    # nanoex_switch:
+    #   name: "nanoe X"
+    # econavi_switch:
+    #   name: "Econavi"
+    # mild_dry_switch:
+    #   name: "Mild dry"
     horizontal_swing_select:
       name: "Horizontal Swing Mode"
     vertical_swing_select:
