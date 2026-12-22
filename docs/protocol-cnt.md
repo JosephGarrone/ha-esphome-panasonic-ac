@@ -25,7 +25,7 @@ Every frame is `header, length, payload..., checksum`, where the checksum makes 
 | 10 | `00` | Eco (`40` on) | decoded |
 | 11 | `00` | ? | **unknown** |
 | 12 | `3E` | Operation state: high nibble mode, 0x04 compressor running | decoded (opt-in `compressor_action`) |
-| 13 | `2D` | Probably the internal set temperature × 2: target plus an offset the AC adds while running (see below) | likely, logged by name not yet |
+| 13 | `2D` | Probably the internal set temperature × 2: target plus an offset the AC adds while running (see below) | likely |
 | 14 | `00` | Defrost (`02` while defrosting) | decoded |
 | 15 | `00` | ? | **unknown** |
 | 16 | `20` | ? | **unknown** |
