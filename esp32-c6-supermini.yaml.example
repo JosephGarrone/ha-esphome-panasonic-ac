@@ -47,7 +47,7 @@ wifi:
   output_power: 10dB               # CN-CNT 5 V is a small supply, keep Wi-Fi peaks down
   reboot_timeout: 15min            # no Wi-Fi for 15 min: reboot (an update on trial rolls back here)
   ap:                              # fallback access point
-    ssid: "${friendly_name} setup"
+    ssid: "${friendly_name} setup"   # 32 characters at most: shorten this for a friendly_name over 26
     password: !secret wifi_password_fallback
     ap_timeout: 1min               # after 1 min without Wi-Fi
 
