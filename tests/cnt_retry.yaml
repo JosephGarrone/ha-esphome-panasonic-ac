@@ -37,6 +37,8 @@ climate:
     name: AC
     vertical_swing_select:
       name: Vertical
+    horizontal_swing_select:
+      name: Horizontal
     eco_switch:
       name: Eco
     mild_dry_switch:

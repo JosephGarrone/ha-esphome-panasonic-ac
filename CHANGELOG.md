@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **Swing selects on units without those louvres**: a unit that reports no horizontal (or vertical) position no longer logs `Invalid index 4294967295` every poll; the select is left alone instead.
+
 ## [2.7.1] – 2026-12-22
 
 - **`log_unknown_bytes` also logs changes of decoded bytes** (by name, such as `Byte 3 (target temperature) changed: 30 -> 20`), so a change in an unknown byte can be lined up with what the AC was doing. Power bytes change on every poll and stay out of it.

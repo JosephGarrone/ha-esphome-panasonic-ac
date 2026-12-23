@@ -429,6 +429,15 @@ async def unknown_bytes(d):
     assert raw.split()[10:12] == ["44", "2D"], raw
 
 
+async def no_horizontal_louvres(d):
+    assert d.states[d.keys["Horizontal"]].state == "center"
+    d.ac.state[4] = 0x30  # Vertical center, horizontal nibble 0: a unit without horizontal louvres
+    await asyncio.sleep(10.5)
+    assert d.count("Invalid index") == 0, d.logs
+    assert d.states[d.keys["Horizontal"]].state == "center"  # left alone
+    assert d.states[d.keys["Vertical"]].state == "center"
+
+
 SUITES = [
     (
         {},
@@ -454,6 +463,7 @@ SUITES = [
             poll_sent_before_command,
             off_is_retried,
             unknown_bytes,
+            no_horizontal_louvres,
         ],
     ),
     ({"command_retries": "2", "command_confirm_delay": "500ms"}, [retries_and_delay_options]),
